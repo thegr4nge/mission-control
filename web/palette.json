@@ -1,0 +1,23 @@
+{
+  "_comment": "One palette for the web app (dark) and the PDF studies (light). Edit here only.",
+  "planets": {
+    "mercury": "#b5b5b5", "venus": "#e8c27a", "earth": "#4fa3ff", "mars": "#ff6a3d",
+    "jupiter": "#d9a066", "saturn": "#e3d18a", "uranus": "#8fe3e8", "neptune": "#5b7bff"
+  },
+  "planets_print": {
+    "mercury": "#7f7f7f", "venus": "#c79a2e", "earth": "#2e78d6", "mars": "#d4502a",
+    "jupiter": "#b07a3c", "saturn": "#a68f4a", "uranus": "#3aa6ad", "neptune": "#3b55c9"
+  },
+  "legs": ["#00e5ff", "#ff6bd6", "#5ad19a", "#ffffff"],
+  "legs_print": ["#0095b3", "#c22f96", "#2a8f5f", "#1b2a41"],
+  "accent": "#ffb347",
+  "accent_print": "#d9792b",
+  "ok": "#5ad19a",
+  "bad": "#ff6b6b",
+  "ok_print": "#2a8f5f",
+  "bad_print": "#c0392b",
+  "ink_print": "#14213d",
+  "muted_print": "#6b7a8f",
+  "grid_print": "#d9dee5",
+  "colormap": "viridis"
+}

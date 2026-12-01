@@ -152,6 +152,39 @@ def test_bridge_answers_geometry_requests(bridge):
         assert msg["id"] == 8 and "error" in msg
 
 
+def test_bridge_solves_a_porkchop_cell(bridge):
+    """Clicking a porkchop cell asks the bridge for that transfer; it must be the tool's own answer."""
+    from mcp_server.server import transfer_dict
+    from physics.bodies import to_mjd2000
+    from physics.transfers import solve_transfer
+    t0 = to_mjd2000("2028-11-23")
+    with browser(bridge) as (ws, _):
+        ws.send(json.dumps({"type": "request", "id": 3, "what": "solve", "origin": "earth", "destination": "mars",
+                            "ephemeris": "jpl_lp", "departure_alt_km": 200, "arrival_alt_km": 300,
+                            "depart_mjd2000": t0, "tof_days": 300}))
+        ev = json.loads(ws.recv(timeout=30))["data"]
+        assert ev["kind"] == "solve_transfer" and len(ev["legs"]) == 1 and "tracks" in ev
+        assert ev["result"] == json.loads(json.dumps(transfer_dict(solve_transfer("earth", "mars", t0, 300.0))))
+        ws.send(json.dumps({"type": "request", "id": 4, "what": "solve", "origin": "earth", "destination": "mars",
+                            "ephemeris": "jpl_lp", "departure_alt_km": 200, "arrival_alt_km": 300,
+                            "depart_mjd2000": t0, "tof_days": -5}))
+        assert "error" in json.loads(ws.recv(timeout=10))
+
+
+def test_bridge_runs_only_listed_studies_and_serves_only_their_pdfs(bridge):
+    with browser(bridge) as (ws, _):
+        ws.send(json.dumps({"type": "request", "id": 5, "what": "samples"}))
+        data = json.loads(ws.recv(timeout=10))["data"]
+        assert "mars-orbiter" in data["studies"]
+        for name in ("../pixi", "mars-orbiter.toml", "C:/Windows/notepad"):
+            ws.send(json.dumps({"type": "request", "id": 6, "what": "run_study", "name": name}))
+            assert "error" in json.loads(ws.recv(timeout=10)), name
+    for bad in ("/studies/../../pixi.toml", "/studies/%2e%2e/%2e%2e/pixi.toml", "/studies/x.toml", "/studies/nope.pdf"):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"http://127.0.0.1:{bridge}{bad}")
+        assert e.value.code == 404, bad
+
+
 def test_bridge_refuses_other_websites(bridge):
     """A page from another origin cannot open the websocket; our own page and non-browser clients can."""
     from websockets.exceptions import InvalidStatus

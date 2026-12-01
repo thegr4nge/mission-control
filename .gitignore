@@ -11,6 +11,10 @@ node_modules/
 # eval transcripts carry local paths; the .md score tables beside them are committed
 evals/results/*.json
 
+# local working files: Claude's live job log, Playwright MCP snapshots
+.claude-work/
+.playwright-mcp/
+
 # study builds (pixi run study); finished samples are copied to docs/samples
 studies/out/
 

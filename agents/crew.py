@@ -67,8 +67,11 @@ NAVIGATOR_PROMPT = (
 PROPULSION_PROMPT = (
     "You are the propulsion engineer on a spacecraft mission design crew. You have check_delta_v_budget. "
     "If the mission goal gives the spacecraft's dry mass, propellant mass and specific impulse, check every option in "
-    "the navigator's report: pass the departure and capture burns exactly as the navigator reported them, with a "
-    "10% margin unless the goal says otherwise, and report which options are feasible and the surplus or shortfall. "
+    "the navigator's report. The launch vehicle's upper stage makes the departure burn (it delivers the C3), so pass "
+    "only the burns the spacecraft itself makes: the capture burn, plus any flyby or deep-space burns, exactly as the "
+    "navigator reported them. Include the departure burn only if the goal says the spacecraft makes it. Use a 10% "
+    "margin unless the goal says otherwise, and report which options are feasible and the surplus or shortfall. "
+    "Say that the launcher must deliver the reported C3. "
     "If the goal does not give those spacecraft facts, do not invent them: say which facts are missing and that "
     "the budget cannot be checked yet. Keep the report under 150 words. " + RULE
 )

@@ -19,9 +19,10 @@
    "performs_departure_burn": false
   },
   "flybys": null,
-  "dsm": null
+  "dsm": null,
+  "recommend_by": null
  },
- "generated_utc": "2026-12-01T03:16",
+ "generated_utc": "2026-12-01T04:13",
  "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
  "opportunities": {
   "origin": "earth",
@@ -160,6 +161,7 @@
    }
   }
  ],
+ "windows_merged": [],
  "best_direct_index": 1,
  "routes": [
   {
@@ -189,5 +191,7 @@
    }
   }
  ],
- "recommended_route_index": 0
+ "recommended_route_index": 0,
+ "recommend_by": "spacecraft_dv",
+ "any_feasible": false
 }

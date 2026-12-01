@@ -288,16 +288,28 @@ def optimise_dsm(bodies, dep_start, dep_end, arrival_mode="capture", tof_bounds=
 
 
 def coast_points_au(traj: DsmTrajectory, n_per_segment: int = 80) -> list[dict]:
-    """3D path for the browser, one entry per leg: Kepler-propagated coasts on either side of the DSM."""
+    """3D path for the browser, one entry per leg: Kepler-propagated coasts on either side of the DSM.
+
+    The two coasts of a leg last different times, so the points are not evenly spaced in time:
+    each leg carries `times_mjd2000` (one epoch per point) for the browser to place the spacecraft,
+    and `dsm_mjd2000` / `dsm_index` for the burn, which appears once.
+    """
     legs = []
     for leg in range(len(traj.bodies) - 1):
-        pts = []
-        for start, (r, v), days in traj.segments[2 * leg:2 * leg + 2]:
+        pts, times, dsm_index = [], [], 0
+        for k, (start, (r, v), days) in enumerate(traj.segments[2 * leg:2 * leg + 2]):
             for f in np.linspace(0.0, 1.0, n_per_segment):
+                if k == 1 and f == 0.0:
+                    continue  # the burn point already ends the first coast
                 rr = r if f == 0.0 else pk.propagate_lagrangian([list(r), list(v)], f * days * pk.DAY2SEC,
                                                                  MU_SUN, False)[0]
                 pts.append([float(c) / pk.AU for c in rr])
+                times.append(float(start + f * days))
+            if k == 0:
+                dsm_index = len(pts) - 1
         legs.append({"from": traj.bodies[leg], "to": traj.bodies[leg + 1],
                      "depart_mjd2000": traj.encounters[leg].mjd2000,
-                     "arrive_mjd2000": traj.encounters[leg + 1].mjd2000, "points_au": pts})
+                     "arrive_mjd2000": traj.encounters[leg + 1].mjd2000, "points_au": pts,
+                     "times_mjd2000": times, "dsm_mjd2000": traj.manoeuvres[leg].mjd2000,
+                     "dsm_index": dsm_index})
     return legs

@@ -92,10 +92,14 @@ def porkchop(res, max_axis: int = 120) -> dict[str, Any]:
     deps, tofs, vals = res.grid_departures, res.grid_tofs, res.grid_values
     si = max(1, -(-len(deps) // max_axis))
     sj = max(1, -(-len(tofs) // max_axis))
-    return {"objective": res.objective,
+    b = res.best
+    return {"objective": res.objective, "unit": "km²/s²" if res.objective == "c3" else "km/s",
             "departures_mjd2000": list(deps[::si]), "tofs_days": list(tofs[::sj]),
             "values": [[sig4(v) for v in row[::sj]] for row in vals[::si]],
-            "best": {"departure_mjd2000": res.best.depart_mjd2000, "tof_days": res.best.tof_days}}
+            "best": {"departure_mjd2000": b.depart_mjd2000, "tof_days": b.tof_days},
+            # what the browser needs to solve the transfer under a clicked cell (bridge "solve" request)
+            "problem": {"origin": b.origin, "destination": b.destination, "ephemeris": b.ephemeris,
+                        "departure_alt_km": b.departure_alt_km, "arrival_alt_km": b.arrival_alt_km}}
 
 
 def transfer_dict(tr: Transfer) -> dict[str, Any]:
@@ -436,7 +440,7 @@ def propose_flyby_sequence(
     }
     top = results[0]
     publish("propose_flyby_sequence", out,
-            lambda: scene(list(top.bodies), [e.mjd2000 for e in top.encounters]))
+            lambda: scene(list(top.bodies), [e.mjd2000 for e in top.encounters], ephemeris))
     return out
 
 

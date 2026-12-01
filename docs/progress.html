@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission Control Progress</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,6 +64,8 @@
   code { font-family: var(--mono); font-size: 13px; }
   footer { color: var(--muted); font-size: 13px; }
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <header>
@@ -70,7 +77,7 @@
   </header>
 
   <section class="stats" aria-label="At a glance">
-    <div class="stat"><b>119</b><span>tests passing</span></div>
+    <div class="stat"><b>134</b><span>tests passing</span></div>
     <div class="stat"><b>8</b><span>physics tools (MCP)</span></div>
     <div class="stat"><b>12</b><span>reference checks, all passing</span></div>
     <div class="stat"><b>3</b><span>models scored on 10 tasks</span></div>
@@ -156,6 +163,7 @@
   <section>
     <h2>Screens</h2>
     <div class="gallery">
+      <figure><img src="media/shot-hero.jpg" alt="Mercury route with deep-space burns and the study recommendation"><figcaption>A study: the recommended route, every alternative, and the spacecraft budget</figcaption></figure>
       <figure><img src="media/shot-porkchop.jpg" alt="Earth to Mars 2028 window with porkchop plot"><figcaption>The 2028 Mars window search and its porkchop plot</figcaption></figure>
       <figure><img src="media/shot-mars.jpg" alt="Spacecraft mid-cruise from Earth to Mars"><figcaption>Earth to Mars, Type II, mid-cruise</figcaption></figure>
       <figure><img src="media/shot-saturn.jpg" alt="Earth-Jupiter-Saturn trajectory"><figcaption>Saturn flyby via a Jupiter gravity assist</figcaption></figure>
@@ -164,13 +172,14 @@
   </section>
 
   <section>
-    <h2>Waiting on Edan</h2>
+    <h2>Open items</h2>
     <div class="asks">
-      <div class="ask"><b>Check three recalled references</b> against the books: Vallado 6-1 and 2-4, Curtis 4.3.</div>
+      <div class="ask"><b>Check three recalled references</b> against the printed books: Vallado 6-1 and 2-4, Curtis 4.3.</div>
       <div class="ask"><b>Rerun the Gemini eval</b> on a flash model once Google's "high demand" errors clear.</div>
-      <div class="ask"><b>Re-login before 22 Dec 2026</b> so claude-mem keeps saving.</div>
     </div>
   </section>
 
   <footer>Repository: <a href="https://github.com/thegr4nge/mission-control">github.com/thegr4nge/mission-control</a> · Apache-2.0</footer>
 </div>
+</body>
+</html>

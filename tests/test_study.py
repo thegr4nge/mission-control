@@ -94,12 +94,45 @@ def test_spacecraft_burns_skip_launcher_burn_and_count_dsms():
     assert st.spacecraft_burns(route, "dsm", spec)["departure burn"] == 6.1
 
 
-def test_number_format():
-    assert st.num(5.884, "km/s") == "5.884 km/s"
-    assert st.num(1200, "kg") == "1,200 kg"
-    assert st.num(300000) == "300,000"
-    assert st.num(0.0665) == "0.0665"
-    assert st.num(None) == "n/a"
+def test_number_format_is_four_significant_figures():
+    from reports.style import sf4, whole
+    assert sf4(5.884, "km/s") == "5.884 km/s"
+    assert sf4(10.8) == "10.80"  # trailing zeros kept, as the PDF promises
+    assert sf4(14.2) == "14.20"
+    assert sf4(0.17) == "0.1700"
+    assert sf4(0) == "0.000"
+    assert sf4(7.141e-7) == "0.000"  # optimiser noise below 0.1 m/s
+    assert sf4(1443.2) == "1,443"
+    assert sf4(300000.0) == "300,000"
+    assert sf4(None) == "n/a"
+    assert whole(1200, "kg") == "1,200 kg"
+
+
+def test_recommendation_prefers_feasible_then_spacecraft_dv():
+    routes = [{"name": "a", "dv_total_km_s": 5.0, "c3_km2_s2": 9.0, "budget": {"feasible": False, "required_km_s": 2.0}},
+              {"name": "b", "dv_total_km_s": 7.0, "c3_km2_s2": 20.0, "budget": {"feasible": True, "required_km_s": 3.0}},
+              {"name": "c", "dv_total_km_s": 6.0, "c3_km2_s2": 30.0, "budget": {"feasible": True, "required_km_s": 2.5}}]
+    feasible = lambda r: r["budget"]["feasible"]  # noqa: E731
+    pick = min(routes, key=lambda r: (not feasible(r), st._route_value(r, "spacecraft_dv")))
+    assert pick["name"] == "c"
+    assert st._route_value(routes[0], "c3") == 9.0
+    with pytest.raises(ValueError, match="recommend_by"):
+        st.parse_spec({**MARS_2028, "recommend_by": "cheapest"})
+
+
+def test_dsm_path_carries_point_times():
+    """The browser places the spacecraft by these times; the two coasts of a leg differ in length."""
+    from physics.dsm import DsmProblem, coast_points_au
+    prob = DsmProblem(["earth", "mars"], to_mjd2000("2028-09-01"), to_mjd2000("2029-01-01"), [(150, 400)], (0.5, 6.0))
+    lb, ub = prob.get_bounds()
+    x = [lo + 0.5 * (hi - lo) for lo, hi in zip(lb, ub)]
+    x[4] = 0.3  # direct encoding [t0, u, v, Vinf, eta, T]: burn 30 % into the leg, so the coasts differ
+    leg = coast_points_au(prob.evaluate(x))[0]
+    t = leg["times_mjd2000"]
+    assert len(t) == len(leg["points_au"])
+    assert t[0] == pytest.approx(leg["depart_mjd2000"]) and t[-1] == pytest.approx(leg["arrive_mjd2000"], abs=1e-6)
+    assert all(b > a for a, b in zip(t, t[1:]))
+    assert t[leg["dsm_index"]] == pytest.approx(leg["dsm_mjd2000"])
 
 
 def test_pdf_and_json_written(mars_study, tmp_path):

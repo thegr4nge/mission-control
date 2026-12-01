@@ -4,7 +4,7 @@ A 3D solar system in the browser, running on real orbital mechanics. A crew of A
 space missions from a plain-English goal, then briefs you on what they tried and why the final
 route won.
 
-![Voyager 2's grand tour drawn from pykep, with the mission log](docs/media/shot-voyager.jpg)
+![Mission Control: an Earth-Venus-Venus-Mercury route with deep-space burns, its events marked, beside the study recommendation](docs/media/shot-hero.jpg)
 
 To make the 72-second demo video from the real app, run `pixi run python -m scripts.make_demo_video`. It needs Chrome or Edge and ffmpeg.
 
@@ -27,18 +27,18 @@ Physics is [pykep](https://esa.github.io/pykep/) (ESA Advanced Concepts Team). L
 | `evals/` | Ten mission tasks with published answers, used to score models |
 | `reports/` | Mission feasibility studies: runs the tools for a TOML spec and writes a PDF report plus the raw tool outputs |
 
-## Setup (Windows, Linux, macOS)
+## Setup (Windows; the pixi environment is pinned to win-64, Linux and macOS are untested)
 
 pykep has no Windows pip wheel, so the environment comes from conda-forge through [pixi](https://pixi.sh):
 
 ```
 pixi install
-pixi run test          # about 130 tests; takes about 4 minutes
+pixi run test          # about 135 tests; takes about 7 minutes
 ```
 
 ## Use it
 
-**Watch missions in 3D.** Start the bridge, then open http://127.0.0.1:8765/
+**Watch missions in 3D.** Start the bridge, then open http://127.0.0.1:8765/. An empty page offers sample studies to run; each study streams into the page as it runs and ends with a recommendation card. Markers show launch, flybys, deep-space burns and arrival, with matching ticks on the timeline. Click any porkchop cell to solve and draw that transfer.
 
 ```
 pixi run bridge
@@ -60,7 +60,7 @@ pixi run crew --model gemini --model-name gemini-3.1-flash-lite "..."
 Crew chat and every tool result appear live in the browser. Each mission is saved to `missions/` as a
 JSON transcript and a readable markdown log. Two real runs on Groq's free tier are in
 [`docs/example-missions/`](docs/example-missions/):
-- a Mars orbiter, where the crew finds the 2028 window and the spacecraft falls short of the Δv it needs;
+- a Mars orbiter, where the crew finds the 2028 window and confirms the spacecraft can make the capture burn (the launcher provides C3);
 - a Saturn flyby, comparing direct against a Jupiter assist.
 
 **Use the tools from Claude.** `.mcp.json` registers the physics server for Claude Code in this folder.
@@ -80,7 +80,7 @@ pixi run study studies/mars-orbiter.toml     # writes studies/out/mars-orbiter.p
 The PDF has launch windows, a porkchop plot, the launch period, the recommended transfer, gravity-assist and
 deep-space-manoeuvre alternatives, a spacecraft Δv budget, and the verification table. Every number comes from a
 tool result, and the JSON beside it holds those results. The text is templated; no model writes it. Builds take
-about 10 s for a direct study and about 3 minutes with flybys and deep-space manoeuvres at thorough effort.
+about 10 s for a direct study and about 4 to 6 minutes with flybys and deep-space manoeuvres at thorough effort.
 Samples: [Mars](docs/samples/mars-orbiter.pdf), [Venus](docs/samples/venus-orbiter.pdf),
 [Mercury](docs/samples/mercury-orbiter.pdf).
 

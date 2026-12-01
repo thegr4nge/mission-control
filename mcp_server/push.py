@@ -49,11 +49,29 @@ def _enqueue(event: dict[str, Any], what: str) -> None:
         log.warning("bridge queue full; dropping %s event", what)
 
 
-def publish(kind: str, result: dict[str, Any], geometry: Callable[[], dict] | None = None) -> None:
-    """Send one tool result (and its 3D geometry) to the browser. Never raises."""
+_context: dict[str, Any] = {}
+
+
+def set_context(**fields: Any) -> None:
+    """Fields added to every later event from this process, e.g. group="mars-orbiter" so the browser
+    groups a study's results. A value of None removes that field."""
+    for k, v in fields.items():
+        if v is None:
+            _context.pop(k, None)
+        else:
+            _context[k] = v
+
+
+def publish(kind: str, result: dict[str, Any], geometry: Callable[[], dict] | None = None,
+            label: str | None = None) -> None:
+    """Send one tool result (and its 3D geometry) to the browser. Never raises.
+
+    label: optional human description, e.g. which route a budget check is for."""
     if bridge_url() is None:
         return
-    event = {"type": "mission", "kind": kind, "time_unix": time.time(), "result": result}
+    event = {"type": "mission", "kind": kind, "time_unix": time.time(), "result": result, **_context}
+    if label:
+        event["label"] = label
     if geometry is not None:
         try:
             event.update(geometry())
@@ -67,6 +85,16 @@ def publish_chat(role: str, text: str) -> None:
     if bridge_url() is None:
         return
     _enqueue({"type": "chat", "time_unix": time.time(), "role": role, "text": text}, "chat")
+
+
+def publish_progress(text: str, stage: int | None = None, stages: int | None = None, **extra: Any) -> None:
+    """A status line for a long job (a study build), shown in the browser beside its group. Never raises."""
+    if bridge_url() is None:
+        return
+    event = {"type": "progress", "time_unix": time.time(), "text": text, **_context, **extra}
+    if stage is not None:
+        event.update(stage=stage, stages=stages)
+    _enqueue(event, "progress")
 
 
 def _ensure_worker() -> None:

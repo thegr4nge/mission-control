@@ -19,7 +19,8 @@ CALLS = [
     ("find_launch_window", {"origin": "earth", "destination": "mars", "earliest_departure": "2026-09-01",
                             "latest_departure": "2027-03-01", "min_time_of_flight_days": 100,
                             "max_time_of_flight_days": 450, "objective": "c3"}),
-    ("check_delta_v_budget", {"maneuvers_km_s": {"departure": 3.632, "capture": 2.13}, "isp_s": 320,
+    # The launcher makes the departure burn; the spacecraft pays only for Mars orbit insertion.
+    ("check_delta_v_budget", {"maneuvers_km_s": {"Mars orbit insertion": 2.13}, "isp_s": 320,
                               "dry_mass_kg": 1500, "propellant_mass_kg": 4000}),
     ("propose_flyby_sequence", {"origin": "earth", "destination": "mercury", "earliest_departure": "1973-10-01",
                                 "latest_departure": "1974-01-29",

@@ -4,7 +4,10 @@ One port, loopback only:
   GET /            the web app (web/)
   WS  /ws          publishers (the MCP server, the crew) send {"type": "publish", "event": {...}};
                    browsers receive every event, plus the recent history when they connect, and can
-                   ask {"type": "request", "id": n, "what": "planets" | "tracks", ...} for geometry.
+                   ask {"type": "request", "id": n, "what": ...}: "planets" and "tracks" (geometry),
+                   "solve" (the transfer under a porkchop cell), "samples" and "run_study" (start one of
+                   the studies/*.toml builds; only those files, one at a time).
+  GET /studies/x.pdf  finished study reports from studies/out
 
 Run:  pixi run bridge          then open http://127.0.0.1:8765/
 """
@@ -16,6 +19,7 @@ import asyncio
 import json
 import logging
 import mimetypes
+import os
 from collections import deque
 from functools import lru_cache
 from http import HTTPStatus
@@ -49,10 +53,42 @@ def _tracks(t0: float, t1: float) -> dict:
     return planet_tracks(PLANETS, t0, t1)
 
 
+def _solve(msg: dict) -> dict:
+    """The transfer under a clicked porkchop cell, as a solve_transfer event (result plus geometry)."""
+    from mcp_server.server import scene, transfer_dict
+    from physics.transfers import solve_transfer
+
+    t0, tof = float(msg["depart_mjd2000"]), float(msg["tof_days"])
+    if not 0 < tof < 20000:
+        raise ValueError("time of flight must be positive")
+    tr = solve_transfer(str(msg["origin"]), str(msg["destination"]), t0, tof, float(msg["departure_alt_km"]),
+                        float(msg["arrival_alt_km"]), str(msg["ephemeris"]))
+    return {"type": "mission", "kind": "solve_transfer", "label": "Picked on the porkchop plot",
+            "result": transfer_dict(tr), **scene([tr.origin, tr.destination], [t0, t0 + tof], tr.ephemeris)}
+
+
+REPO = WEB_ROOT.parent
+STUDY_OUT = (REPO / "studies" / "out").resolve()
+
+
+def sample_studies() -> dict[str, str]:
+    """Spec files the page may run, by name: only the TOML files in studies/ (never a path from the page)."""
+    import tomllib
+    out = {}
+    for p in sorted((REPO / "studies").glob("*.toml")):
+        try:
+            out[p.stem] = tomllib.loads(p.read_text(encoding="utf-8")).get("title", p.stem)
+        except (OSError, ValueError):
+            continue
+    return out
+
+
 class Bridge:
     def __init__(self, history: int = HISTORY):
         self.browsers: set[ServerConnection] = set()
         self.history: deque[dict] = deque(maxlen=history)
+        self.study: asyncio.subprocess.Process | None = None  # at most one study build at a time
+        self.port = 8765
 
     @staticmethod
     def allowed_hosts(connection: ServerConnection) -> set[str]:
@@ -68,7 +104,7 @@ class Bridge:
         (older entries still show in the log; their arcs are dropped to keep the replay small)."""
         out, kept = [], 0
         for ev in reversed(self.history):
-            if any(k in ev for k in GEOMETRY_KEYS):
+            if any(k in ev for k in GEOMETRY_KEYS) and ev.get("kind") != "study_verdict":  # answers keep their route
                 if kept >= FULL_GEOMETRY:
                     ev = {k: v for k, v in ev.items() if k not in GEOMETRY_KEYS}
                 kept += 1
@@ -88,6 +124,11 @@ class Bridge:
             if origin is not None and origin not in self.allowed_origins(connection):
                 return _response(HTTPStatus.FORBIDDEN, b"origin not allowed", "text/plain")
             return None
+        if path.startswith("/studies/"):  # finished study PDFs, read-only, from studies/out only
+            target = (STUDY_OUT / path[len("/studies/"):]).resolve()
+            if target.parent != STUDY_OUT or target.suffix != ".pdf" or not target.is_file():
+                return _response(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
+            return _response(HTTPStatus.OK, target.read_bytes(), "application/pdf")
         rel = "index.html" if path in ("", "/") else path.lstrip("/")
         target = (WEB_ROOT / rel).resolve()
         if WEB_ROOT not in target.parents and target != WEB_ROOT or not target.is_file():
@@ -142,11 +183,34 @@ class Bridge:
                 if not t1 > t0 or t1 - t0 > 200 * 365.25:
                     raise ValueError("need t0 < t1 and a span under 200 years")
                 data = await asyncio.to_thread(_tracks, t0, t1)
+            elif what == "solve":
+                data = await asyncio.to_thread(_solve, msg)
+                self.history.append(data)
+            elif what == "samples":
+                data = {"studies": sample_studies(), "running": self.study is not None and self.study.returncode is None}
+            elif what == "run_study":
+                data = await self.run_study(str(msg.get("name", "")))
             else:
                 raise ValueError(f"unknown request {what!r}")
             return {"type": "response", "id": rid, "what": what, "data": data}
-        except (KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
             return {"type": "response", "id": rid, "what": what, "error": str(exc)}
+
+    async def run_study(self, name: str) -> dict:
+        """Start `python -m reports.study studies/<name>.toml`; its results stream back through this bridge."""
+        import sys
+        if name not in sample_studies():
+            raise ValueError(f"no study named {name!r} in studies/")
+        if self.study is not None and self.study.returncode is None:
+            raise ValueError("a study is already running; wait for it to finish")
+        STUDY_OUT.mkdir(parents=True, exist_ok=True)
+        logf = open(STUDY_OUT / f"{name}.log", "wb")  # noqa: SIM115 - handed to the child process
+        env = {**os.environ, "MISSION_CONTROL_BRIDGE": f"ws://127.0.0.1:{self.port}/ws"}
+        self.study = await asyncio.create_subprocess_exec(
+            sys.executable, "-m", "reports.study", str(REPO / "studies" / f"{name}.toml"), cwd=str(REPO),
+            stdout=logf, stderr=asyncio.subprocess.STDOUT, env=env)
+        logf.close()
+        return {"started": name}
 
 
 def _response(status: HTTPStatus, body: bytes, ctype: str) -> Response:
@@ -159,6 +223,7 @@ async def run(host: str = "127.0.0.1", port: int = 8765, ready: asyncio.Event | 
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("the bridge serves loopback only")
     bridge = Bridge()
+    bridge.port = port
     async with serve(bridge.handler, host, port, process_request=bridge.static, max_size=MAX_MESSAGE) as server:
         log.info("Mission Control bridge on http://%s:%d/", host, port)
         print(f"Mission Control on http://{host}:{port}/", flush=True)
