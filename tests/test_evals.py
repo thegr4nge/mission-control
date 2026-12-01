@@ -63,7 +63,7 @@ def test_grounding_flags_invented_numbers():
 def test_grounding_rejects_loose_roundings_and_small_inventions():
     tool = ['{"c3_km2_s2": 9.144}']
     assert grounding("C3 is 9.14", tool, "")[1] == []
-    assert grounding("C3 is 9.1", tool, "")[1] == []       # 9.144 rounds to 9.1
+    assert grounding("C3 is 9.1", tool, "")[1] == ["9.1"]  # a rounding, but coarser than 3 s.f.
     assert grounding("C3 is 9.18", tool, "")[1] == ["9.18"]  # not a rounding of 9.144
     assert grounding("about 4.1 km/s", tool, "")[1] == ["4.1"]
     assert grounding("", tool, "")[0] == 0.0
@@ -75,6 +75,19 @@ def test_grounding_rejects_loose_roundings_and_small_inventions():
         assert grounding(written, tiny, "")[1] == [], written
     assert grounding("4.2×10⁻⁹ km/s", tiny, "")[1] == ["4.2e-9"]
     assert grounding("flyby Δv 1.279e‑9 km/s", tiny, "")[1] == []  # non-breaking hyphen exponent
+
+
+def test_grounding_is_unit_aware_and_rejects_coarse_numbers():
+    """Each of these passed the old unit-blind check (cold review, 1 Dec 2026)."""
+    tool = ['{"dv_total_km_s": 5.884, "c3_km2_s2": 9.117, "time_of_flight_days": 318.2}']
+    assert grounding("The spacecraft needs 6 km/s in total.", tool, "")[1] == ["6"]
+    assert grounding("Delta-v of 5.9 km/s", tool, "")[1] == ["5.9"]
+    assert grounding("Costs 9.117 km/s", tool, "")[1] == ["9.117"]   # a C3 value quoted as a speed
+    assert grounding("Margin of 588 m/s", tool, "")[1] == ["588"]    # 5.884 km/s is 5884 m/s
+    assert grounding("Delta-v 5884 m/s, C3 9.117 km²/s², 318.2 days", tool, "")[1] == []
+    assert grounding("Delta-v 5.884 km s⁻¹ over 7637 hours", tool, "")[1] == []  # 318.2 d = 7637 h
+    assert grounding("A 10% margin", tool, "")[1] == ["10"]           # no percent source
+    assert grounding("A 10% margin", tool, "with a 10 % margin")[1] == []
 
 
 def test_grounding_catches_laundered_inputs():

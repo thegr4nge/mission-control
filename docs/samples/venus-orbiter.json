@@ -9,6 +9,7 @@
   "prepared_for": "Sample study",
   "departure_altitude_km": 200,
   "capture_altitude_km": 500,
+  "capture_apoapsis_altitude_km": null,
   "ephemeris": "jpl_lp",
   "launch_period_tolerance_percent": 5.0,
   "spacecraft": {
@@ -22,8 +23,8 @@
   "dsm": null,
   "recommend_by": null
  },
- "generated_utc": "2026-12-01T04:13",
- "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+ "generated_utc": "2026-12-01T04:45",
+ "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from a circular parking orbit and into a circular or elliptical capture orbit, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
  "opportunities": {
   "origin": "earth",
   "destination": "venus",
@@ -47,8 +48,11 @@
      "dv_total_km_s": 8.128,
      "departure_orbit": "200 km circular at earth",
      "capture_orbit": "300 km circular at venus",
+     "launch_asymptote_declination_deg": 36.44,
+     "launch_asymptote_right_ascension_deg": 95.96,
+     "launch_asymptote_frame": "Earth mean equator and equinox of J2000",
      "ephemeris": "jpl_lp",
-     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from a circular parking orbit and into a circular or elliptical capture orbit, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
     },
     "suggested_earliest_departure": "2028-01-27",
     "suggested_latest_departure": "2028-05-23",
@@ -72,8 +76,11 @@
      "dv_total_km_s": 7.638,
      "departure_orbit": "200 km circular at earth",
      "capture_orbit": "300 km circular at venus",
+     "launch_asymptote_declination_deg": -27.01,
+     "launch_asymptote_right_ascension_deg": 308.3,
+     "launch_asymptote_frame": "Earth mean equator and equinox of J2000",
      "ephemeris": "jpl_lp",
-     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from a circular parking orbit and into a circular or elliptical capture orbit, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
     },
     "suggested_earliest_departure": "2029-08-29",
     "suggested_latest_departure": "2029-12-24",
@@ -100,8 +107,11 @@
    "dv_total_km_s": 7.668,
    "departure_orbit": "200 km circular at earth",
    "capture_orbit": "500 km circular at venus",
+   "launch_asymptote_declination_deg": 52.05,
+   "launch_asymptote_right_ascension_deg": 66.5,
+   "launch_asymptote_frame": "Earth mean equator and equinox of J2000",
    "ephemeris": "jpl_lp",
-   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from a circular parking orbit and into a circular or elliptical capture orbit, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
    "searched_departures": [
     "2027-11-01T00:00",
     "2028-08-19T00:00"
@@ -138,8 +148,11 @@
    "dv_total_km_s": 7.514,
    "departure_orbit": "200 km circular at earth",
    "capture_orbit": "500 km circular at venus",
+   "launch_asymptote_declination_deg": 10.77,
+   "launch_asymptote_right_ascension_deg": 273.0,
+   "launch_asymptote_frame": "Earth mean equator and equinox of J2000",
    "ephemeris": "jpl_lp",
-   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from a circular parking orbit and into a circular or elliptical capture orbit, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
    "searched_departures": [
     "2029-06-03T00:00",
     "2030-03-22T00:00"

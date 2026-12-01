@@ -16,7 +16,7 @@ import pykep as pk
 
 from physics.bodies import MU_SUN, check_planet, physical, planet
 from physics.transfers import (DEFAULT_ARRIVAL_ALT_KM, DEFAULT_DEPARTURE_ALT_KM, EPHEMERIS_RANGE,
-                               burn_from_circular)
+                               burn_from_circular, capture_burn)
 
 ARRIVAL_MODES = ("capture", "flyby", "rendezvous")
 DEFAULT_FLYBY_CANDIDATES = ("venus", "earth", "mars", "jupiter")
@@ -66,7 +66,7 @@ class MgaProblem:
 
     def __init__(self, bodies, dep_start, dep_end, tof_bounds, arrival_mode="capture",
                  departure_alt_km=DEFAULT_DEPARTURE_ALT_KM, arrival_alt_km=DEFAULT_ARRIVAL_ALT_KM,
-                 ephemeris="jpl_lp"):
+                 ephemeris="jpl_lp", arrival_apo_alt_km=None):
         self.bodies = tuple(bodies)
         self.planets = [planet(b, ephemeris) for b in self.bodies]
         self.consts = [physical(b) for b in self.bodies]
@@ -76,6 +76,7 @@ class MgaProblem:
         self.ephemeris = ephemeris
         self.r_dep = self.consts[0][1] + departure_alt_km * 1e3
         self.r_arr = self.consts[-1][1] + arrival_alt_km * 1e3
+        self.r_apo = None if arrival_apo_alt_km is None else self.consts[-1][1] + arrival_apo_alt_km * 1e3
 
     def get_bounds(self):
         return self.lb, self.ub
@@ -103,7 +104,7 @@ class MgaProblem:
         v_in = legs[-1][1] - states[-1][1]
         vinf = float(np.linalg.norm(v_in))
         if self.arrival_mode == "capture":
-            dv = burn_from_circular(vinf, self.consts[-1][0], self.r_arr)
+            dv = capture_burn(vinf, self.consts[-1][0], self.r_arr, self.r_apo)
         elif self.arrival_mode == "rendezvous":
             dv = vinf
         else:
@@ -128,7 +129,8 @@ class MgaProblem:
 
 def optimise_sequence(bodies, dep_start, dep_end, tof_bounds=None, arrival_mode="capture",
                       departure_alt_km=DEFAULT_DEPARTURE_ALT_KM, arrival_alt_km=DEFAULT_ARRIVAL_ALT_KM,
-                      ephemeris="jpl_lp", seeds=4, pop_size=40, generations=400) -> Sequence:
+                      ephemeris="jpl_lp", seeds=4, pop_size=40, generations=400,
+                      arrival_apo_alt_km=None) -> Sequence:
     """Best total-dv trajectory for a fixed body sequence: self-adaptive DE from several seeds."""
     bodies = tuple(check_planet(b) for b in bodies)
     if len(bodies) < 2:
@@ -142,7 +144,8 @@ def optimise_sequence(bodies, dep_start, dep_end, tof_bounds=None, arrival_mode=
     if tof_bounds is None:
         tof_bounds = [leg_tof_bounds(a, b) for a, b in zip(bodies, bodies[1:])]
 
-    udp = MgaProblem(bodies, dep_start, dep_end, tof_bounds, arrival_mode, departure_alt_km, arrival_alt_km, ephemeris)
+    udp = MgaProblem(bodies, dep_start, dep_end, tof_bounds, arrival_mode, departure_alt_km, arrival_alt_km, ephemeris,
+                     arrival_apo_alt_km)
     prob = pg.problem(udp)
     best_x, best_f = None, np.inf
     for seed in range(seeds):

@@ -30,10 +30,25 @@ from evals.runners import pixi_exe, server_params
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "docs" / "media" / "mission-control-demo.mp4"
 PORT, CDP_PORT, FPS, W, H = 8799, 9333, 20, 1280, 720
-MARS = REPO / "missions" / "20261123-052839.json"
-SATURN = REPO / "missions" / "20261123-053115.json"
-CHROME = next(p for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-                          r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe") if Path(p).exists())
+# Crew transcripts replayed in the video (committed, so anyone can rebuild it).
+MARS = REPO / "docs" / "example-missions" / "mars-orbiter-2028.json"
+SATURN = REPO / "docs" / "example-missions" / "saturn-flyby-jupiter-assist.json"
+
+
+def find_browser() -> str:
+    """A Chromium-based browser for headless capture: MC_BROWSER, then the usual names and install paths."""
+    import shutil
+    if os.environ.get("MC_BROWSER"):
+        return os.environ["MC_BROWSER"]
+    for name in ("chrome", "google-chrome", "chromium", "chromium-browser", "msedge", "microsoft-edge"):
+        if shutil.which(name):
+            return shutil.which(name)
+    for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"):
+        if Path(p).exists():
+            return p
+    raise SystemExit("no Chrome, Chromium or Edge found; set MC_BROWSER to its path")
 
 OVERLAY_JS = r"""
 (() => {
@@ -285,7 +300,7 @@ def main() -> int:
         bridge = subprocess.Popen([pixi_exe(), "run", "--manifest-path", str(REPO / "pixi.toml"), "python", "-m",
                                    "bridge.server", "--port", str(PORT)], stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL)
-        chrome = subprocess.Popen([CHROME, "--headless=new", f"--remote-debugging-port={CDP_PORT}",
+        chrome = subprocess.Popen([find_browser(), "--headless=new", f"--remote-debugging-port={CDP_PORT}",
                                    f"--window-size={W},{H}", "--hide-scrollbars", "--mute-audio",
                                    "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader",
                                    f"--user-data-dir={tmp / 'profile'}", "about:blank"],

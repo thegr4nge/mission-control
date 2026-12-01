@@ -7,7 +7,7 @@ physics/flyby.py, the DSMs let a trajectory fix a v_inf mismatch away from the p
 allow returns to the same planet (Earth-Earth, Venus-Venus resonant legs).
 
 The model itself is pykep's mga_1dsm. It was checked against ESA's GTOP Cassini2 best solution
-(physics/gtop.py, tests/test_dsm.py): 8.385 km/s here against 8.383 km/s published.
+(tests/gtop.py, tests/test_dsm.py): 8.385 km/s here against 8.383 km/s published.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import pykep as pk
 from physics.bodies import MU_SUN, PERIOD_DAYS, check_planet, physical, planet
 from physics.flyby import ARRIVAL_MODES, leg_tof_bounds
 from physics.transfers import (DEFAULT_ARRIVAL_ALT_KM, DEFAULT_DEPARTURE_ALT_KM, EPHEMERIS_RANGE,
-                               burn_from_circular)
+                               burn_from_circular, capture_burn)
 
 # (independent restarts, migration rounds) per effort level; a round is 500 SADE generations per island.
 EFFORT = {"quick": (1, 10), "standard": (1, 40), "thorough": (3, 40)}
@@ -130,7 +130,7 @@ class DsmProblem:
 
     def __init__(self, bodies, dep_start, dep_end, tof_bounds, vinf_bounds_km_s, arrival_mode="capture",
                  departure_alt_km=DEFAULT_DEPARTURE_ALT_KM, arrival_alt_km=DEFAULT_ARRIVAL_ALT_KM,
-                 ephemeris="jpl_lp"):
+                 ephemeris="jpl_lp", arrival_apo_alt_km=None):
         self.bodies = tuple(bodies)
         self.arrival_mode = arrival_mode
         self.ephemeris = ephemeris
@@ -138,6 +138,7 @@ class DsmProblem:
         self.consts = [physical(b) for b in self.bodies]
         self.r_dep = self.consts[0][1] + departure_alt_km * 1e3
         self.r_arr = self.consts[-1][1] + arrival_alt_km * 1e3
+        self.r_apo = None if arrival_apo_alt_km is None else self.consts[-1][1] + arrival_apo_alt_km * 1e3
         self.udp = pk.trajopt.mga_1dsm(
             seq=self.seq, t0=[float(dep_start), float(dep_end)], tof=[list(map(float, b)) for b in tof_bounds],
             vinf=list(map(float, vinf_bounds_km_s)), add_vinf_dep=False, add_vinf_arr=False,
@@ -153,7 +154,7 @@ class DsmProblem:
 
     def _arrival_dv(self, vinf: float) -> float:
         if self.arrival_mode == "capture":
-            return burn_from_circular(vinf, self.consts[-1][0], self.r_arr)
+            return capture_burn(vinf, self.consts[-1][0], self.r_arr, self.r_apo)
         if self.arrival_mode == "rendezvous":
             return vinf
         return 0.0
@@ -220,7 +221,7 @@ def _evolve(pop: pg.population, seed: int) -> pg.population:
 def optimise_dsm(bodies, dep_start, dep_end, arrival_mode="capture", tof_bounds=None,
                  vinf_bounds_km_s=(0.5, 12.0), departure_alt_km=DEFAULT_DEPARTURE_ALT_KM,
                  arrival_alt_km=DEFAULT_ARRIVAL_ALT_KM, ephemeris="jpl_lp", effort="standard",
-                 seed: int = 1) -> DsmTrajectory:
+                 seed: int = 1, arrival_apo_alt_km: float | None = None) -> DsmTrajectory:
     """Lowest total-dv MGA-1DSM trajectory found for a fixed body sequence.
 
     Self-adaptive differential evolution on parallel islands, the best champion then polished by
@@ -249,7 +250,7 @@ def optimise_dsm(bodies, dep_start, dep_end, arrival_mode="capture", tof_bounds=
         raise ValueError(f"need {len(bodies) - 1} leg time-of-flight bounds, got {len(tof_bounds)}")
 
     udp = DsmProblem(bodies, dep_start, dep_end, tof_bounds, vinf_bounds_km_s, arrival_mode,
-                     departure_alt_km, arrival_alt_km, ephemeris)
+                     departure_alt_km, arrival_alt_km, ephemeris, arrival_apo_alt_km)
     prob = pg.problem(udp)
     # Island model: SADE on each island in its own process, champions migrating around a ring, then a
     # basin-hopping polish of the best champion. Earth-Venus-Earth-Jupiter 2030-31 at 40 rounds gave

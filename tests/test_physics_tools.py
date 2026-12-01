@@ -277,3 +277,13 @@ def test_de440s_out_of_range_is_a_clear_error_not_a_spice_dump():
     with pytest.raises(ValueError, match="de440s"):
         optimise_sequence(["earth", "jupiter", "neptune"], to_mjd2000("2145-01-01"), to_mjd2000("2145-06-01"),
                           arrival_mode="flyby", ephemeris="de440s", seeds=1, generations=50)
+
+
+def test_readme_lists_every_verification_check():
+    """The PDF prints physics.references.VERIFICATION; the README's table must not drift from it."""
+    from pathlib import Path
+
+    from physics.references import VERIFICATION
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    for check, _, _ in VERIFICATION:
+        assert f"| {check}" in readme, check

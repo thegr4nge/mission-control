@@ -4,7 +4,7 @@ import numpy as np
 import pykep as pk
 import pytest
 
-from physics import gtop
+import gtop  # tests/gtop.py: ESA GTOP's own planet model, used only to verify Cassini2
 from physics.bodies import planet, to_mjd2000
 from physics.dsm import DsmProblem, coast_points_au, dsm_leg_tof_bounds, optimise_dsm
 from physics.flyby import optimise_sequence

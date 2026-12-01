@@ -75,7 +75,8 @@ class StudySpec:
     windows: int = 2
     prepared_for: str = "Sample study"
     departure_altitude_km: float = 200.0
-    capture_altitude_km: float = 300.0
+    capture_altitude_km: float = 300.0  # capture orbit periapsis altitude
+    capture_apoapsis_altitude_km: float | None = None  # None: circular capture orbit
     ephemeris: str = "jpl_lp"
     launch_period_tolerance_percent: float = 5.0
     spacecraft: Spacecraft | None = None
@@ -197,7 +198,8 @@ def _window(spec: StudySpec, opp: dict[str, Any], synodic_days: float):
     for _ in range(4):
         used = (lo, hi)
         res = find_launch_window(spec.origin, spec.destination, lo, hi, tof_lo, tof_hi, "dv_total",
-                                 spec.departure_altitude_km, spec.capture_altitude_km, spec.ephemeris)
+                                 spec.departure_altitude_km, spec.capture_altitude_km, spec.ephemeris,
+                                 spec.capture_apoapsis_altitude_km)
         if not res.departure_at_edge:
             break
         d = res.best.depart_mjd2000
@@ -313,6 +315,7 @@ def run_study(spec: StudySpec, log=print) -> Study:
             spec.origin, spec.destination, f.earliest_departure, f.latest_departure,
             flyby_candidates=f.candidates, max_flybys=f.max_flybys, sequences=f.sequences, arrival="capture",
             departure_orbit_altitude_km=spec.departure_altitude_km, capture_orbit_altitude_km=spec.capture_altitude_km,
+            capture_apoapsis_altitude_km=spec.capture_apoapsis_altitude_km,
             ephemeris=spec.ephemeris)
         data["flybys"] = fly
         for i, r in enumerate(fly["ranked"]):
@@ -341,7 +344,8 @@ def run_study(spec: StudySpec, log=print) -> Study:
         traj = optimise_dsm(d.sequence, to_mjd2000(d.earliest_departure), to_mjd2000(d.latest_departure),
                             arrival_mode="capture", vinf_bounds_km_s=(0.5, d.max_launch_vinf_km_s),
                             departure_alt_km=spec.departure_altitude_km, arrival_alt_km=spec.capture_altitude_km,
-                            ephemeris=spec.ephemeris, effort=d.effort)
+                            ephemeris=spec.ephemeris, effort=d.effort,
+                            arrival_apo_alt_km=spec.capture_apoapsis_altitude_km)
         data["dsm"] = server.dsm_dict(traj, "capture", spec.ephemeris)
         server.publish("design_dsm_trajectory", data["dsm"], lambda: dsm_geometry(traj, spec.ephemeris))
         routes.append({"kind": "dsm", "name": "-".join(b.capitalize() for b in d.sequence) + " (deep-space manoeuvres)",

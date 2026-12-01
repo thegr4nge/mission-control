@@ -1,0 +1,23 @@
+# Sample study: Jupiter orbiter with a Juno-class elliptical capture orbit, 2030s launch.
+title = "Jupiter Orbiter: Direct versus Earth Gravity Assist"
+prepared_for = "Sample study"
+goal = "Put a 1,600 kg (dry) orbiter into a long elliptical Jupiter orbit (periapsis 4,200 km, apoapsis 8,000,000 km altitude) with a 317 s engine and 2,000 kg of propellant, launching 2030-2032. Compare going direct with an Earth gravity assist after a deep-space burn."
+origin = "earth"
+destination = "jupiter"
+after = "2030-01-01"
+windows = 2
+departure_altitude_km = 200
+capture_altitude_km = 4200
+capture_apoapsis_altitude_km = 8000000
+
+[spacecraft]
+dry_mass_kg = 1600
+propellant_kg = 2000
+isp_s = 317
+margin_percent = 10
+
+[dsm]
+sequence = ["earth", "earth", "jupiter"]
+earliest_departure = "2030-01-01"
+latest_departure = "2032-12-31"
+effort = "thorough"

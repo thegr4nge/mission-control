@@ -38,8 +38,8 @@ Planet = Literal["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uran
 Ephemeris = Literal["jpl_lp", "de440s"]
 
 MODEL_NOTE = (
-    "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into "
-    "circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+    "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from a "
+    "circular parking orbit and into a circular or elliptical capture orbit, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
 )
 
 server = MCPServer(
@@ -102,6 +102,12 @@ def porkchop(res, max_axis: int = 120) -> dict[str, Any]:
                         "departure_alt_km": b.departure_alt_km, "arrival_alt_km": b.arrival_alt_km}}
 
 
+def capture_orbit_text(peri_alt_km: float, apo_alt_km: float | None, body: str) -> str:
+    if apo_alt_km is None or apo_alt_km <= peri_alt_km:
+        return f"{peri_alt_km:g} km circular at {body}"
+    return f"{peri_alt_km:,g} x {apo_alt_km:,.0f} km altitude (periapsis x apoapsis) at {body}"
+
+
 def transfer_dict(tr: Transfer) -> dict[str, Any]:
     return {
         "origin": tr.origin,
@@ -118,7 +124,10 @@ def transfer_dict(tr: Transfer) -> dict[str, Any]:
         "dv_capture_km_s": sig4(tr.dv_arr_km_s),
         "dv_total_km_s": sig4(tr.dv_total_km_s),
         "departure_orbit": f"{tr.departure_alt_km:g} km circular at {tr.origin}",
-        "capture_orbit": f"{tr.arrival_alt_km:g} km circular at {tr.destination}",
+        "capture_orbit": capture_orbit_text(tr.arrival_alt_km, tr.arrival_apo_alt_km, tr.destination),
+        **({"launch_asymptote_declination_deg": sig4(tr.dla_deg),
+            "launch_asymptote_right_ascension_deg": sig4(tr.rla_deg),
+            "launch_asymptote_frame": "Earth mean equator and equinox of J2000"} if tr.origin == "earth" else {}),
         "ephemeris": tr.ephemeris,
         "model": MODEL_NOTE,
     }
@@ -147,17 +156,21 @@ def solve_transfer(
     arrival_date: str,
     departure_orbit_altitude_km: float = DEFAULT_DEPARTURE_ALT_KM,
     capture_orbit_altitude_km: float = DEFAULT_ARRIVAL_ALT_KM,
+    capture_apoapsis_altitude_km: float | None = None,
     ephemeris: Ephemeris = "jpl_lp",
 ) -> dict[str, Any]:
     """Ballistic transfer between two planets on fixed dates.
 
     Returns departure C3, hyperbolic excess speeds, the burn to leave a circular parking
-    orbit, the burn to capture into a circular orbit at the destination, and the total.
+    orbit, the burn to capture at the destination, and the total; for Earth departures also the
+    launch asymptote declination and right ascension (DLA, RLA). Capture is into a circular orbit at
+    capture_orbit_altitude_km, or, given capture_apoapsis_altitude_km, into an ellipse with that
+    periapsis and apoapsis altitude (how real orbiters capture at Jupiter and Saturn).
     Trajectory type I means a transfer angle under 180 deg, type II 180-360 deg.
     """
     t0, t1 = to_mjd2000(departure_date), to_mjd2000(arrival_date)
     tr = lambert_transfer(origin, destination, t0, t1 - t0, departure_orbit_altitude_km,
-                          capture_orbit_altitude_km, ephemeris)
+                          capture_orbit_altitude_km, ephemeris, capture_apoapsis_altitude_km)
     out = transfer_dict(tr)
     publish("solve_transfer", out, lambda: scene([origin, destination], [t0, t1], ephemeris))
     return out
@@ -175,6 +188,7 @@ def find_launch_window(
     objective: Literal["dv_total", "c3", "vinf_arrival"] = "dv_total",
     departure_orbit_altitude_km: float = DEFAULT_DEPARTURE_ALT_KM,
     capture_orbit_altitude_km: float = DEFAULT_ARRIVAL_ALT_KM,
+    capture_apoapsis_altitude_km: float | None = None,
     ephemeris: Ephemeris = "jpl_lp",
 ) -> dict[str, Any]:
     """Best ballistic transfer in a departure window, by grid search then local refinement.
@@ -186,7 +200,8 @@ def find_launch_window(
     """
     t0, t1 = to_mjd2000(earliest_departure), to_mjd2000(latest_departure)
     res = window_search(origin, destination, t0, t1, min_time_of_flight_days, max_time_of_flight_days,
-                        objective, departure_orbit_altitude_km, capture_orbit_altitude_km, ephemeris)
+                        objective, departure_orbit_altitude_km, capture_orbit_altitude_km, ephemeris,
+                        capture_apoapsis_altitude_km)
     out = transfer_dict(res.best)
     out.update({
         "objective": res.objective,
@@ -367,6 +382,7 @@ def propose_flyby_sequence(
     arrival: Literal["capture", "flyby", "rendezvous"] = "capture",
     departure_orbit_altitude_km: float = DEFAULT_DEPARTURE_ALT_KM,
     capture_orbit_altitude_km: float = DEFAULT_ARRIVAL_ALT_KM,
+    capture_apoapsis_altitude_km: float | None = None,
     ephemeris: Ephemeris = "jpl_lp",
 ) -> dict[str, Any]:
     """Rank gravity-assist sequences (and the direct transfer) by total delta-v.
@@ -377,7 +393,7 @@ def propose_flyby_sequence(
     earth, mars, jupiter, plus saturn for uranus and saturn and uranus for neptune). Each sequence is optimised over departure date and leg times
     with self-adaptive differential evolution; flybys are powered (pykep fb_dv), so a
     flyby dv near zero means a free gravity assist. Arrival: 'capture' into a circular
-    orbit, 'rendezvous' (match the planet's velocity) or 'flyby' (no arrival burn).
+    orbit (or an ellipse, given capture_apoapsis_altitude_km), 'rendezvous' (match the planet's velocity) or 'flyby' (no arrival burn).
     Takes roughly 5 s per sequence.
     """
     t0, t1 = to_mjd2000(earliest_departure), to_mjd2000(latest_departure)
@@ -402,7 +418,8 @@ def propose_flyby_sequence(
     for s in seqs:
         try:
             r = optimise_sequence(s, t0, t1, arrival_mode=arrival, departure_alt_km=departure_orbit_altitude_km,
-                                  arrival_alt_km=capture_orbit_altitude_km, ephemeris=ephemeris)
+                                  arrival_alt_km=capture_orbit_altitude_km, ephemeris=ephemeris,
+                                  arrival_apo_alt_km=capture_apoapsis_altitude_km)
         except ValueError as exc:  # e.g. no trajectory inside the ephemeris's date range: skip, report, go on
             skipped.append({"sequence": list(s), "reason": str(exc)})
             continue
@@ -455,6 +472,7 @@ def design_dsm_trajectory(
     max_launch_vinf_km_s: float = 12.0,
     departure_orbit_altitude_km: float = DEFAULT_DEPARTURE_ALT_KM,
     capture_orbit_altitude_km: float = DEFAULT_ARRIVAL_ALT_KM,
+    capture_apoapsis_altitude_km: float | None = None,
     effort: Literal["quick", "standard", "thorough"] = "standard",
     ephemeris: Ephemeris = "jpl_lp",
 ) -> dict[str, Any]:
@@ -475,7 +493,7 @@ def design_dsm_trajectory(
     r = optimise_dsm(sequence, t0, t1, arrival_mode=arrival,
                      vinf_bounds_km_s=(min_launch_vinf_km_s, max_launch_vinf_km_s),
                      departure_alt_km=departure_orbit_altitude_km, arrival_alt_km=capture_orbit_altitude_km,
-                     ephemeris=ephemeris, effort=effort)
+                     ephemeris=ephemeris, effort=effort, arrival_apo_alt_km=capture_apoapsis_altitude_km)
     out = dsm_dict(r, arrival, ephemeris)
     publish("design_dsm_trajectory", out,
             lambda: {"legs": coast_points_au(r),

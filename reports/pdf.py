@@ -6,27 +6,27 @@ from __future__ import annotations
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from physics.references import VERIFICATION
 from reports.style import ACCENT, BAD, GRID, INK, MUTED, OK, month, sf4, short_date, whole
 
-VERIFICATION = [
-    ("Lambert solver", "Curtis 3rd ed. Ex. 5.2; Vallado 4th ed. Ex. 7-5", "within 0.1 %"),
-    ("Earth to Mars transfers", "NASA/TM-2010-216764, Tables 2 and 3 (7 transfers)", "within 0.10 %"),
-    ("Launch-window optima", "NASA/TM-2010-216764, Table 1: C3 9.144 and 8.928 km²/s²", "9.139 and 8.929"),
-    ("Gravity assist, inner", "Mariner 10 Venus flyby, NASA NSSDCA 1973-085A", "free to 1e-5 km/s"),
-    ("Gravity assist, outer", "Voyager 2, NASA NSSDCA 1977-076A", "flybys need < 2 % of v-infinity"),
-    ("Deep-space manoeuvres", "ESA GTOP Cassini2 best (Schlueter et al. 2009)", "8.385 vs 8.383 km/s"),
-    ("Rocket equation", "Tsiolkovsky, g0 = 9.80665 m/s²", "exact"),
-]
 
 LIMITS = [
     "Patched conics: Sun-centred Lambert arcs between planets treated as points; impulsive burns.",
-    "Departure and capture are single burns from and into circular orbits at the stated altitudes; "
-    "elliptical capture orbits, plane changes at the planets and launch-site declination limits are not modelled.",
+    "Departure and capture are single impulsive burns at periapsis, from a circular parking orbit and into the "
+    "stated capture orbit; plane changes at the planets and launch-site declination limits are not modelled.",
     "Launch vehicle performance is not modelled: the launcher must deliver the quoted C3.",
     "Gravity-assist and deep-space-manoeuvre routes come from a stochastic optimiser: best found, not proven optimal.",
     "No navigation, finite-burn, gravity-loss or operations margins beyond the stated delta-v margin.",
     "Suitable for concept studies, proposals and trade-offs; not for flight operations.",
 ]
+
+def capture_orbit_text(spec) -> str:
+    D = spec.destination.capitalize()
+    if spec.capture_apoapsis_altitude_km and spec.capture_apoapsis_altitude_km > spec.capture_altitude_km:
+        return (f"a {whole(spec.capture_altitude_km, 'km')} by {whole(spec.capture_apoapsis_altitude_km, 'km')} "
+                f"altitude {D} orbit (periapsis by apoapsis)")
+    return f"a {whole(spec.capture_altitude_km, 'km')} circular {D} orbit"
+
 
 CRITERION = {
     "spacecraft_dv": "feasible routes first, then the least delta-v the spacecraft itself must supply",
@@ -158,8 +158,11 @@ def write_pdf(study, figs: dict[str, Path], path: Path) -> None:
                 ["Departure burn", f"{sf4(w['dv_departure_km_s'], 'km/s')} from a {whole(spec.departure_altitude_km, 'km')} "
                                    f"circular {O} orbit"],
                 ["Arrival v-infinity", sf4(w["vinf_arrival_km_s"], "km/s")],
-                ["Capture burn", f"{sf4(w['dv_capture_km_s'], 'km/s')} into a {whole(spec.capture_altitude_km, 'km')} "
-                                 f"circular {D} orbit"],
+                ["Capture burn", f"{sf4(w['dv_capture_km_s'], 'km/s')} into {capture_orbit_text(spec)}"],
+                *([["Launch asymptote (DLA, RLA)", f"{sf4(w['launch_asymptote_declination_deg'], 'deg')}, "
+                                                   f"{sf4(w['launch_asymptote_right_ascension_deg'], 'deg')} "
+                                                   "(Earth mean equator J2000)"]]
+                  if "launch_asymptote_declination_deg" in w else []),
                 ["Total delta-v", f"<b>{sf4(w['dv_total_km_s'], 'km/s')}</b>"]]
         story.append(table(rows, [55 * mm, 119 * mm]))
     else:

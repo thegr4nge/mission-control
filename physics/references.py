@@ -177,19 +177,23 @@ class NasaTransfer:
     c3_km2_s2: float
     vinf_arr_km_s: float
     trajectory_type: str
+    # Launch asymptote right ascension and declination (deg), as printed in the same tables. None where
+    # the printed value is doubtful: Table 3 gives DLA 1.581 for both Type 1 rows, which cannot both hold.
+    rla_deg: float | None = None
+    dla_deg: float | None = None
 
 
 # Rows of Tables 2 (p. 12) and 3 (p. 19), ballistic energy minima. The PDF text layer
 # interleaves the row labels, so the row-to-type mapping below was confirmed
 # physically: each row's transfer angle puts it on the stated side of 180 deg.
 NASA_TRANSFERS = (
-    NasaTransfer("2026 Type I min C3 and min v_inf", "Table 2", "2026-11-14", "2027-08-09", 11.11, 2.915, "I"),
-    NasaTransfer("2026 Type II min C3", "Table 2", "2026-10-31", "2027-08-19", 9.144, 2.729, "II"),
-    NasaTransfer("2026 Type II min v_inf", "Table 2", "2026-11-06", "2027-09-08", 9.646, 2.565, "II"),
-    NasaTransfer("2028 Type I min C3", "Table 3", "2028-12-10", "2029-07-20", 9.048, 4.892, "I"),
-    NasaTransfer("2028 Type I min v_inf", "Table 3", "2029-01-17", "2029-09-02", 24.12, 3.593, "I"),
-    NasaTransfer("2028 Type II min C3", "Table 3", "2028-12-02", "2029-10-16", 8.928, 3.261, "II"),
-    NasaTransfer("2028 Type II min v_inf", "Table 3", "2028-11-20", "2029-09-18", 9.315, 2.966, "II"),
+    NasaTransfer("2026 Type I min C3 and min v_inf", "Table 2", "2026-11-14", "2027-08-09", 11.11, 2.915, "I", 120.0, 28.28),
+    NasaTransfer("2026 Type II min C3", "Table 2", "2026-10-31", "2027-08-19", 9.144, 2.729, "II", 130.7, 23.16),
+    NasaTransfer("2026 Type II min v_inf", "Table 2", "2026-11-06", "2027-09-08", 9.646, 2.565, "II", 130.0, 32.8),
+    NasaTransfer("2028 Type I min C3", "Table 3", "2028-12-10", "2029-07-20", 9.048, 4.892, "I", 158.9, None),
+    NasaTransfer("2028 Type I min v_inf", "Table 3", "2029-01-17", "2029-09-02", 24.12, 3.593, "I", 140.9, None),
+    NasaTransfer("2028 Type II min C3", "Table 3", "2028-12-02", "2029-10-16", 8.928, 3.261, "II", 185.1, 29.34),
+    NasaTransfer("2028 Type II min v_inf", "Table 3", "2028-11-20", "2029-09-18", 9.315, 2.966, "II", 182.8, 25.51),
 )
 
 # Table 1: optimal ballistic C3 per opportunity, both Type II. Searched on a 2 day grid.
@@ -231,3 +235,18 @@ VOYAGER_2 = {
     "uranus": "1986-01-24",
     "neptune": "1989-08-25",
 }
+
+
+# One-line summary of every published check above, with the result the tests enforce. The PDF studies
+# print it; tests/test_physics_tools.py keeps the README's table in step with it.
+VERIFICATION = [
+    ("Lambert solver", "Curtis 3rd ed. Ex. 5.2; Vallado 4th ed. Ex. 7-5", "within 0.1 %"),
+    ("Earth to Mars transfers", "NASA/TM-2010-216764, Tables 2 and 3 (7 transfers)", "within 0.10 %"),
+    ("Launch-window optima", "NASA/TM-2010-216764, Table 1: C3 9.144 and 8.928 km²/s²", "9.139 and 8.929"),
+    ("Gravity assist, inner", "Mariner 10 Venus flyby, NASA NSSDCA 1973-085A", "free to 1e-5 km/s"),
+    ("Gravity assist, outer", "Voyager 2, NASA NSSDCA 1977-076A", "flybys need < 2 % of v-infinity"),
+    ("Deep-space manoeuvres", "ESA GTOP Cassini2 best (Schlueter et al. 2009)", "8.385 vs 8.383 km/s"),
+    ("Launch asymptote (DLA, RLA)", "NASA/TM-2010-216764, Tables 2 and 3", "within 0.2 and 0.4 deg"),
+    ("Elliptical capture", "vis-viva; resulting orbit checked with pykep ic2par", "periapsis and apoapsis exact"),
+    ("Rocket equation", "Tsiolkovsky, g0 = 9.80665 m/s²", "exact"),
+]

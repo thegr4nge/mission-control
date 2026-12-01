@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import palette from "./palette.json" with { type: "json" };
+import { contour, craftAt, interp, legIndex, niceStep, sf4 } from "./lib.js";
 
 const hex = (s) => parseInt(s.slice(1), 16);
 const PLANET_COLORS = Object.fromEntries(Object.entries(palette.planets).map(([k, v]) => [k, hex(v)]));
@@ -13,6 +14,8 @@ const LEG_COLORS = palette.legs.map(hex);
 const MS_PER_DAY = 86400000;
 const J2000_MS = Date.UTC(2000, 0, 1, 0, 0, 0); // pykep MJD2000 day 0
 
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const u = (v, unit) => `<b>${esc(sf4(v))}</b> ${unit}`;
 const $ = (id) => document.getElementById(id);
 const toVec = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
 const mjdToDate = (mjd) => new Date(J2000_MS + mjd * MS_PER_DAY);
@@ -23,18 +26,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const niceDay = (mjd) => { const d = mjdToDate(mjd); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 const niceIso = (iso) => (iso ? niceDay(dateToMjd(new Date(String(iso).slice(0, 16) + "Z"))) : "");
 const cap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
-// The server rounds to 4 significant figures; JSON drops trailing zeros (2.700 -> 2.7), so put them back.
-const sf4 = (v) => {
-  if (typeof v !== "number" || !Number.isFinite(v)) return v === null || v === undefined ? "n/a" : String(v);
-  const a = Math.abs(v);
-  if (a < 5e-5) return "0.000";                           // optimiser noise below 0.1 m/s
-  if (a >= 1e3 && a < 1e6 && Number.isInteger(Math.round(v))) return Math.round(v).toLocaleString("en-US");
-  if (a >= 1e-3 && a < 1e3) return v.toPrecision(4);
-  return v.toExponential(3);
-};
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const u = (v, unit) => `<b>${esc(sf4(v))}</b> ${unit}`;
-
 // ---------------------------------------------------------------- scene
 const container = $("scene");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -129,6 +120,7 @@ function drawOrbits(orbits) {
 }
 
 // ---------------------------------------------------------------- time and tracks
+const craftPosition = (t) => craftAt(state.legs, t);
 const state = {
   tracks: null,          // {times_mjd2000, positions_au: {planet: [[x,y,z]]}}
   legs: [],              // [{from, to, depart_mjd2000, arrive_mjd2000, points_au, times_mjd2000?, dsm_index?}]
@@ -142,44 +134,6 @@ const state = {
   porkchop: null,
   groups: new Map(),     // group id -> {el, list, status, bar, started, stage, stages, done}
 };
-
-function interp(times, series, t) {
-  if (!times || times.length === 0) return null;
-  if (t <= times[0]) return series[0];
-  const n = times.length - 1;
-  if (t >= times[n]) return series[n];
-  let lo = 0, hi = n;
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (times[mid] <= t) lo = mid; else hi = mid; }
-  const f = (t - times[lo]) / (times[hi] - times[lo]);
-  const a = series[lo], b = series[hi];
-  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-}
-
-/** Fractional index of time t along a leg: by the server's per-point times when given (DSM legs, whose
- * two coasts differ in length), else points are evenly spaced in time (Lambert arcs). */
-function legIndex(leg, t) {
-  const n = leg.points_au.length - 1;
-  const ts = leg.times_mjd2000;
-  if (ts && ts.length === n + 1) {
-    if (t <= ts[0]) return 0;
-    if (t >= ts[n]) return n;
-    let lo = 0, hi = n;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
-    return lo + (t - ts[lo]) / (ts[hi] - ts[lo]);
-  }
-  return Math.min(Math.max((t - leg.depart_mjd2000) / (leg.arrive_mjd2000 - leg.depart_mjd2000), 0), 1) * n;
-}
-
-function craftPosition(t) {
-  for (const leg of state.legs) {
-    if (t >= leg.depart_mjd2000 && t <= leg.arrive_mjd2000) {
-      const f = legIndex(leg, t), pts = leg.points_au;
-      const i = Math.min(Math.floor(f), pts.length - 2), w = f - i;
-      return { pos: pts[i].map((v, k) => v + (pts[i + 1][k] - v) * w), leg };
-    }
-  }
-  return null;
-}
 
 function setTime(t) {
   state.t = Math.min(Math.max(t, state.t0), state.t1);
@@ -608,27 +562,6 @@ function viridis(t) {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
-/** Contour segments of a cell-centred grid at one level (marching squares). */
-function contour(vals, level, X, Y) {
-  const segs = [];
-  for (let i = 0; i < vals.length - 1; i++) for (let j = 0; j < vals[0].length - 1; j++) {
-    const c = [vals[i][j], vals[i + 1][j], vals[i + 1][j + 1], vals[i][j + 1]];
-    if (c.some((v) => v === null)) continue;
-    const p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
-    const cross = [];
-    for (let k = 0; k < 4; k++) {
-      const a = c[k], b = c[(k + 1) % 4];
-      if ((a < level) !== (b < level)) {
-        const f = (level - a) / (b - a), pa = p[k], pb = p[(k + 1) % 4];
-        cross.push([X(pa[0] + (pb[0] - pa[0]) * f), Y(pa[1] + (pb[1] - pa[1]) * f)]);
-      }
-    }
-    if (cross.length === 2) segs.push(cross);
-    else if (cross.length === 4) segs.push([cross[0], cross[1]], [cross[2], cross[3]]);
-  }
-  return segs;
-}
-
 function drawPorkchop(pc) {
   state.porkchop = pc;
   const cv = $("porkchop"), ctx = cv.getContext("2d");
@@ -727,12 +660,6 @@ function drawPorkchop(pc) {
       select(li, ev);
     } catch (err) { $("porkchop-caption").textContent = `Could not solve that cell: ${err.message}`; }
   };
-}
-
-function niceStep(raw) {
-  const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
-  const n = raw / p;
-  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
 }
 
 function clearPorkchop(msg) {

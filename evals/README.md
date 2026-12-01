@@ -6,7 +6,7 @@ Ten mission tasks with known answers (`tasks.py`), each scored on four things (`
 |---|---|
 | tool_use | fraction of the required tools called successfully (call errors counted separately) |
 | correctness | fraction of answer keys within tolerance of the published answer |
-| grounding | fraction of numbers in the reply that trace to a tool result or the prompt |
+| grounding | fraction of numbers in the reply that trace to a tool result or the prompt: a rounding of a source number in a compatible unit (a C3 value cannot ground a delta-v, 588 m/s does not ground 5.884 km/s), to at least 3 significant figures. Numbers the model works out itself count as ungrounded. |
 | explanation | keyword rubric: did the explanation mention the concepts that matter. Crude, not a judgement of reasoning |
 
 Answers come from NASA/TM-2010-216764, Curtis, Vallado and the Mariner 10 record; see each

@@ -58,6 +58,41 @@ def test_nasa_handbook_transfer(ref, ephemeris):
     assert abs(signed_pct(tr.c3_km2_s2, ref.c3_km2_s2)) < NASA_MAX_PCT_ERROR
     assert abs(signed_pct(tr.vinf_arr_km_s, ref.vinf_arr_km_s)) < NASA_MAX_PCT_ERROR
     assert tr.trajectory_type == ref.trajectory_type
+    # Launch asymptote, Earth mean equator J2000. The handbook rounds to 0.1 deg and its date-only rows
+    # leave the time of day open; measured agreement is 0.3-0.4 deg in RLA and under 0.2 deg in DLA.
+    if ref.rla_deg is not None:
+        assert abs((tr.rla_deg - ref.rla_deg + 180) % 360 - 180) < 0.5
+    if ref.dla_deg is not None:
+        assert abs(tr.dla_deg - ref.dla_deg) < 0.3
+
+
+def test_elliptical_capture_lands_in_the_requested_orbit():
+    """The capture burn, applied at periapsis, leaves exactly the requested ellipse (checked with pykep's
+    own orbital elements, not the formula), and reduces to the verified circular burn when apo = peri."""
+    import pykep as pk
+
+    from physics.bodies import physical
+    from physics.transfers import burn_from_circular, capture_burn
+    mu, radius, _ = physical("jupiter")
+    v_inf, peri, apo = 5600.0, radius + 4200e3, radius + 8.0e9
+    dv = capture_burn(v_inf, mu, peri, apo)
+    v_hyp = np.sqrt(v_inf**2 + 2 * mu / peri)
+    a, e, *_ = pk.ic2par([[peri, 0, 0], [0, v_hyp - dv, 0]], mu)
+    assert a * (1 + e) == pytest.approx(apo, rel=1e-9) and a * (1 - e) == pytest.approx(peri, rel=1e-9)
+    assert capture_burn(v_inf, mu, peri, peri) == burn_from_circular(v_inf, mu, peri)
+    assert capture_burn(v_inf, mu, peri, None) == burn_from_circular(v_inf, mu, peri)
+    # an elliptical capture always costs less than a circular one at the same periapsis
+    assert dv < burn_from_circular(v_inf, mu, peri)
+
+
+def test_elliptical_capture_through_the_tool():
+    from mcp_server.server import solve_transfer as tool
+    circ = tool("earth", "jupiter", "2031-06-01", "2034-01-01", capture_orbit_altitude_km=4200)
+    ell = tool("earth", "jupiter", "2031-06-01", "2034-01-01", capture_orbit_altitude_km=4200,
+               capture_apoapsis_altitude_km=8.0e6)
+    assert ell["dv_capture_km_s"] < circ["dv_capture_km_s"]
+    assert ell["c3_km2_s2"] == circ["c3_km2_s2"] and "x 8,000,000 km" in ell["capture_orbit"]
+    assert "launch_asymptote_declination_deg" in ell
 
 
 @pytest.mark.parametrize("year, start, end, c3_ref, depart_ref", NASA_OPTIMA, ids=lambda v: str(v))

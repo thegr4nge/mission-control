@@ -33,7 +33,8 @@ pykep has no Windows pip wheel, so the environment comes from conda-forge throug
 
 ```
 pixi install
-pixi run test          # about 135 tests; takes about 7 minutes
+pixi run test          # about 140 physics, server and study tests; about 5 minutes
+node --test "web/tests/*.test.mjs"   # the 3D view's pure helpers (Node 22+)
 ```
 
 ## Use it
@@ -82,7 +83,7 @@ deep-space-manoeuvre alternatives, a spacecraft Δv budget, and the verification
 tool result, and the JSON beside it holds those results. The text is templated; no model writes it. Builds take
 about 10 s for a direct study and about 4 to 6 minutes with flybys and deep-space manoeuvres at thorough effort.
 Samples: [Mars](docs/samples/mars-orbiter.pdf), [Venus](docs/samples/venus-orbiter.pdf),
-[Mercury](docs/samples/mercury-orbiter.pdf).
+[Mercury](docs/samples/mercury-orbiter.pdf), [Jupiter, elliptical capture](docs/samples/jupiter-orbiter.pdf).
 
 **Score models.** See [`evals/README.md`](evals/README.md) and the latest [`evals/RESULTS.md`](evals/RESULTS.md).
 
@@ -106,8 +107,10 @@ Every reference names its source in `physics/references.py`, with a note on how 
 | Hohmann transfer | closed-form vis-viva; Vallado Ex. 6-1 † | exact; all 7 recalled digits |
 | Gravity assist, inner | Mariner 10, NASA NSSDCA 1973-085A | Venus flyby free (1e-5 km/s) at the flown time |
 | Gravity assist, outer | Voyager 2, NASA NSSDCA 1977-076A | Jupiter, Saturn and Uranus flybys need under 2 % of v∞ on the flown days; Saturn moved by 60 days costs 2.7-11 % |
-| Deep-space manoeuvres (MGA-1DSM) | ESA GTOP Cassini2 best, Schlueter et al. 2009 (MIDACO), scored on GTOP's own planet model (`physics/gtop.py`) | 8.385 against 8.383 km/s published |
+| Deep-space manoeuvres (MGA-1DSM) | ESA GTOP Cassini2 best, Schlueter et al. 2009 (MIDACO), scored on GTOP's own planet model (`tests/gtop.py`) | 8.385 against 8.383 km/s published |
 | DSM optimiser | Earth to Mars 2028 with one DSM allowed against the Lambert optimum | same 5.884 km/s, DSM 0 |
+| Launch asymptote (DLA, RLA) | NASA/TM-2010-216764, Tables 2 and 3 (5 rows; a sixth prints a doubtful DLA) | within 0.2 deg (DLA) and 0.4 deg (RLA) |
+| Elliptical capture | vis-viva; the resulting orbit checked with pykep `ic2par`; reduces to the circular case | periapsis and apoapsis exact |
 | Rocket equation | Tsiolkovsky, g0 = 9.80665 m/s² | exact |
 
 † Recalled from the book, not yet checked against the printed page. pykep matches every recalled digit,
@@ -117,5 +120,7 @@ which rules out a garbled memory but not a wrong example number.
 and flybys as an instant turn of v∞. Deep-space manoeuvres use pykep's MGA-1DSM (one burn per leg);
 its optimiser is stochastic, repeated runs on a 2-flyby route differ by up to about 15 %, and with
 4 or more flybys it often misses the best route (it does not find the 8.383 km/s Cassini2 solution
-from scratch). No low thrust.
+from scratch). Capture is a single burn at periapsis into a circular or elliptical orbit; no plane
+changes at the planets, no launch-site limits beyond reporting DLA and RLA, no launch-vehicle performance
+curves, no multi-revolution transfers, no Moon or small bodies, no low thrust.
 `jpl_lp` ephemerides cover 1800-2050; `de440s` covers 1849-2150.

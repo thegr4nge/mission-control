@@ -79,3 +79,7 @@ def to_mjd2000(date: str) -> float:
 def to_iso(mjd2000: float) -> str:
     """MJD2000 days to an ISO datetime string, rounded to the nearest minute."""
     return str(pk.epoch(round(mjd2000 * 1440.0) / 1440.0))[:16]
+
+
+# Date range (MJD2000) each ephemeris covers: jpl_lp 1800-2050, de440s 1849-2150.
+EPHEMERIS_RANGE = {"jpl_lp": (-73048.0, 18262.0), "de440s": (-54700.0, 54780.0)}

@@ -8,6 +8,8 @@ Ten tasks, scores 0-1 (mean over tasks). Scoring is described in `README.md`; pe
 | Groq `openai/gpt-oss-120b` | free tier | 0.95 | 1.00 | 0.98 | 0.72 | 0 |
 | Gemini `gemini-3.1-flash-lite` | free tier | 1.00 | 0.95 | 1.00 | 0.67 | 1 |
 
+Grounding was re-scored on 1 Dec 2026 with the stricter unit-aware check (units must match, at least 3 significant figures); the means did not change. Claude's flagged numbers are its own arithmetic ("about 191 km altitude", "46 more days") and an unstated default ("200 km"); Groq's are its hand-worked rocket equation.
+
 Claude's figures combine two runs: on the first, T02 hung once with no output and timed out at 600 s; it
 passed in 23 s on its own rerun. Both runs are in `results/`.
 

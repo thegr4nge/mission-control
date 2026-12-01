@@ -95,12 +95,16 @@ def run_claude_task(task: Task, model: str | None = None, timeout_s: float = 600
         # No CLAUDE.md either: the user's personal instructions would otherwise ride along.
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1"}
         proc = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                encoding="utf-8", shell=False, env=env)
+                                encoding="utf-8", shell=False, env=env, start_new_session=os.name != "nt")
         try:
             stdout, stderr = proc.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             # Kill the whole tree: claude, the pixi it launched and the physics server under that.
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, shell=False)
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, shell=False)
+            else:
+                import signal
+                os.killpg(proc.pid, signal.SIGKILL)
             stdout, stderr = proc.communicate()
             tr = parse_claude_stream(task.id, label, stdout)  # keep what happened before the hang
             last = [ln for ln in stdout.splitlines() if ln.strip()][-1:] or [stderr.strip()]

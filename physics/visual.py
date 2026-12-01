@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pykep as pk
 
-from physics.bodies import MU_SUN, PERIOD_DAYS, PLANETS, check_planet, planet
+from physics.bodies import EPHEMERIS_RANGE, MU_SUN, PERIOD_DAYS, PLANETS, check_planet, planet
 
 AU_M = pk.AU
 
@@ -63,8 +63,7 @@ def transfer_path(bodies: list[str], epochs_mjd2000: list[float], ephemeris: str
 
 
 # jpl_lp is valid for 1800-2050 only (pykep raises outside it).
-JPL_LP_START_MJD2000 = -73048.0  # 1800-01-01
-JPL_LP_END_MJD2000 = 18262.0  # 2050-01-01
+JPL_LP_START_MJD2000, JPL_LP_END_MJD2000 = EPHEMERIS_RANGE["jpl_lp"]  # 1800-01-01, 2050-01-01
 
 
 def planet_orbits(epoch_mjd2000: float = 0.0, n: int = 180, names=PLANETS) -> dict[str, list[list[float]]]:

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 import pykep as pk
 
-from physics.bodies import MU_SUN, check_planet, physical, planet
+from physics.bodies import EPHEMERIS_RANGE, MU_SUN, check_planet, physical, planet
 
 DEFAULT_DEPARTURE_ALT_KM = 200.0  # circular parking orbit at the origin planet
 DEFAULT_ARRIVAL_ALT_KM = 300.0  # circular capture orbit at the destination planet
@@ -19,6 +19,30 @@ MAX_GRID_POINTS = 40_000
 def burn_from_circular(v_inf: float, mu: float, r_park: float) -> float:
     """Impulsive burn (m/s) between a circular orbit of radius r_park and a hyperbola of excess v_inf."""
     return float(np.sqrt(v_inf**2 + 2.0 * mu / r_park) - np.sqrt(mu / r_park))
+
+
+def capture_burn(v_inf: float, mu: float, r_peri: float, r_apo: float | None = None) -> float:
+    """Impulsive burn (m/s) at periapsis from a hyperbola of excess v_inf into an orbit of periapsis radius
+    r_peri and apoapsis radius r_apo (vis-viva at periapsis on both conics). r_apo None, or not above
+    r_peri, means a circular orbit of radius r_peri."""
+    if r_apo is None or r_apo <= r_peri:
+        return burn_from_circular(v_inf, mu, r_peri)
+    a = 0.5 * (r_peri + r_apo)
+    return float(np.sqrt(v_inf**2 + 2.0 * mu / r_peri) - np.sqrt(mu * (2.0 / r_peri - 1.0 / a)))
+
+
+# Mean obliquity of the ecliptic at J2000 (IAU 2006), rotating ecliptic J2000 to Earth mean equator J2000.
+OBLIQUITY_J2000_DEG = 23.4392911
+
+
+def launch_asymptote(v_inf_ecliptic) -> tuple[float, float]:
+    """(declination, right ascension) in degrees of a departure v_inf vector, Earth mean equator and
+    equinox of J2000 (the frame launch-vehicle trajectory analyses use for DLA and RLA)."""
+    x, y, z = (float(c) for c in v_inf_ecliptic)
+    e = math.radians(OBLIQUITY_J2000_DEG)
+    ye, ze = y * math.cos(e) - z * math.sin(e), y * math.sin(e) + z * math.cos(e)
+    r = math.sqrt(x * x + ye * ye + ze * ze)
+    return math.degrees(math.asin(ze / r)), math.degrees(math.atan2(ye, x)) % 360.0
 
 
 def transfer_angle_deg(r1, r2) -> float:
@@ -43,6 +67,9 @@ class Transfer:
     departure_alt_km: float
     arrival_alt_km: float
     ephemeris: str
+    dla_deg: float = float("nan")  # launch asymptote declination, Earth mean equator J2000 (any origin planet)
+    rla_deg: float = float("nan")  # launch asymptote right ascension
+    arrival_apo_alt_km: float | None = None  # capture orbit apoapsis altitude; None: circular
 
     @property
     def arrive_mjd2000(self) -> float:
@@ -70,8 +97,9 @@ class Transfer:
 def solve_transfer(origin: str, destination: str, depart_mjd2000: float, tof_days: float,
                    departure_alt_km: float = DEFAULT_DEPARTURE_ALT_KM,
                    arrival_alt_km: float = DEFAULT_ARRIVAL_ALT_KM,
-                   ephemeris: str = "jpl_lp") -> Transfer:
-    """Prograde single-revolution transfer leaving a circular orbit and capturing into one."""
+                   ephemeris: str = "jpl_lp", arrival_apo_alt_km: float | None = None) -> Transfer:
+    """Prograde single-revolution transfer leaving a circular orbit and capturing into an orbit of
+    periapsis altitude arrival_alt_km and apoapsis altitude arrival_apo_alt_km (None: circular)."""
     origin, destination = check_planet(origin), check_planet(destination)
     if origin == destination:
         raise ValueError("origin and destination must differ")
@@ -85,7 +113,11 @@ def solve_transfer(origin: str, destination: str, depart_mjd2000: float, tof_day
     r1, v_p1 = planet(origin, ephemeris).eph(pk.epoch(depart_mjd2000))
     r2, v_p2 = planet(destination, ephemeris).eph(pk.epoch(depart_mjd2000 + tof_days))
     lp = pk.lambert_problem(r1, r2, tof_days * pk.DAY2SEC, MU_SUN, False, 0)
-    vinf_dep = float(np.linalg.norm(np.array(lp.v0[0]) - np.array(v_p1)))  # m/s
+    vinf_dep_vec = np.array(lp.v0[0]) - np.array(v_p1)
+    vinf_dep = float(np.linalg.norm(vinf_dep_vec))  # m/s
+    dla, rla = launch_asymptote(vinf_dep_vec)
+    if arrival_apo_alt_km is not None and not (math.isfinite(arrival_apo_alt_km) and arrival_apo_alt_km >= arrival_alt_km):
+        raise ValueError("capture apoapsis altitude must be finite and at least the periapsis altitude")
     vinf_arr = float(np.linalg.norm(np.array(lp.v1[0]) - np.array(v_p2)))
 
     mu1, rad1, _ = physical(origin)
@@ -100,10 +132,14 @@ def solve_transfer(origin: str, destination: str, depart_mjd2000: float, tof_day
         vinf_dep_km_s=vinf_dep / 1e3,
         vinf_arr_km_s=vinf_arr / 1e3,
         dv_dep_km_s=burn_from_circular(vinf_dep, mu1, rad1 + departure_alt_km * 1e3) / 1e3,
-        dv_arr_km_s=burn_from_circular(vinf_arr, mu2, rad2 + arrival_alt_km * 1e3) / 1e3,
+        dv_arr_km_s=capture_burn(vinf_arr, mu2, rad2 + arrival_alt_km * 1e3,
+                                 None if arrival_apo_alt_km is None else rad2 + arrival_apo_alt_km * 1e3) / 1e3,
         departure_alt_km=departure_alt_km,
         arrival_alt_km=arrival_alt_km,
         ephemeris=ephemeris,
+        dla_deg=dla,
+        rla_deg=rla,
+        arrival_apo_alt_km=arrival_apo_alt_km,
     )
 
 
@@ -127,7 +163,7 @@ def find_launch_window(origin: str, destination: str, dep_start: float, dep_end:
                        tof_min_days: float, tof_max_days: float, objective: str = "dv_total",
                        departure_alt_km: float = DEFAULT_DEPARTURE_ALT_KM,
                        arrival_alt_km: float = DEFAULT_ARRIVAL_ALT_KM,
-                       ephemeris: str = "jpl_lp") -> WindowSearch:
+                       ephemeris: str = "jpl_lp", arrival_apo_alt_km: float | None = None) -> WindowSearch:
     """Grid search over departure date and time of flight, then a finer grid around the best point.
 
     The coarse step is at least 2 days and grows so the coarse grid holds about
@@ -152,7 +188,7 @@ def find_launch_window(origin: str, destination: str, dep_start: float, dep_end:
             row = []
             for t in tofs:
                 tr = solve_transfer(origin, destination, float(d), float(t),
-                                    departure_alt_km, arrival_alt_km, ephemeris)
+                                    departure_alt_km, arrival_alt_km, ephemeris, arrival_apo_alt_km)
                 count += 1
                 row.append(tr.score(objective))
                 if best is None or tr.score(objective) < best.score(objective):
@@ -202,7 +238,6 @@ def hohmann_tof_days(a: str, b: str) -> float:
 
 
 # Date coverage (MJD2000) of each ephemeris: pykep's jpl_lp is valid 1800-2050, de440s 1849-2150.
-EPHEMERIS_RANGE = {"jpl_lp": (-73048.0, 18262.0), "de440s": (-54700.0, 54780.0)}
 
 
 @dataclass(frozen=True)
