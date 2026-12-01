@@ -1,0 +1,28 @@
+# Sample study: Mercury orbiter, direct versus Venus gravity assists.
+title = "Mercury Orbiter: Direct versus Gravity-Assist Routes"
+prepared_for = "Sample study"
+goal = "Find the cheapest route for a 1,000 kg (dry) orbiter to a 500 km circular Mercury orbit with a 2028-2030 launch, comparing direct transfers with Venus gravity assists."
+origin = "earth"
+destination = "mercury"
+after = "2028-01-01"
+windows = 2
+departure_altitude_km = 200
+capture_altitude_km = 500
+
+[spacecraft]
+dry_mass_kg = 1000
+propellant_kg = 5000
+isp_s = 320
+margin_percent = 10
+
+[flybys]
+earliest_departure = "2028-01-01"
+latest_departure = "2030-12-31"
+max_flybys = 2
+candidates = ["venus", "earth"]
+
+[dsm]
+sequence = ["earth", "venus", "venus", "mercury"]
+earliest_departure = "2028-01-01"
+latest_departure = "2030-12-31"
+effort = "thorough"

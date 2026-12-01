@@ -1,0 +1,16 @@
+# Sample study: a mid-size Mars orbiter, next two launch windows.
+title = "Mars Orbiter: Launch Window and Delta-v Study"
+prepared_for = "Sample study"
+goal = "Put a 1,200 kg (dry) science orbiter into a 300 km circular Mars orbit at the earliest affordable opportunity, using a 320 s bipropellant engine for all post-launch burns."
+origin = "earth"
+destination = "mars"
+after = "2026-12-01"
+windows = 2
+departure_altitude_km = 200
+capture_altitude_km = 300
+
+[spacecraft]
+dry_mass_kg = 1200
+propellant_kg = 1500
+isp_s = 320
+margin_percent = 10

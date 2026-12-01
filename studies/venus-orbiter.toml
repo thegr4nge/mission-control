@@ -1,0 +1,16 @@
+# Sample study: a small Venus orbiter.
+title = "Venus Orbiter: Launch Window and Delta-v Study"
+prepared_for = "Sample study"
+goal = "Deliver a 400 kg (dry) smallsat orbiter into a 500 km circular Venus orbit, departing in the next two windows, with a 300 s monopropellant-class engine."
+origin = "earth"
+destination = "venus"
+after = "2026-12-01"
+windows = 2
+departure_altitude_km = 200
+capture_altitude_km = 500
+
+[spacecraft]
+dry_mass_kg = 400
+propellant_kg = 900
+isp_s = 300
+margin_percent = 10

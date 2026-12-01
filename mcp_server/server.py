@@ -472,7 +472,17 @@ def design_dsm_trajectory(
                      vinf_bounds_km_s=(min_launch_vinf_km_s, max_launch_vinf_km_s),
                      departure_alt_km=departure_orbit_altitude_km, arrival_alt_km=capture_orbit_altitude_km,
                      ephemeris=ephemeris, effort=effort)
-    out = {
+    out = dsm_dict(r, arrival, ephemeris)
+    publish("design_dsm_trajectory", out,
+            lambda: {"legs": coast_points_au(r),
+                     "tracks": planet_tracks(PLANETS, r.encounters[0].mjd2000, r.encounters[-1].mjd2000,
+                                             ephemeris=ephemeris)})
+    return out
+
+
+def dsm_dict(r, arrival: str, ephemeris: str) -> dict[str, Any]:
+    """The design_dsm_trajectory result for an optimised DsmTrajectory."""
+    return {
         "sequence": list(r.bodies),
         "arrival": arrival,
         "dv_total_km_s": sig4(r.dv_total_km_s),
@@ -496,11 +506,6 @@ def design_dsm_trajectory(
                   "stochastic (self-adaptive DE + basin hopping): best found, not proven optimal. "
                   "Dates are UTC as pykep epochs (no leap seconds)."),
     }
-    publish("design_dsm_trajectory", out,
-            lambda: {"legs": coast_points_au(r),
-                     "tracks": planet_tracks(PLANETS, r.encounters[0].mjd2000, r.encounters[-1].mjd2000,
-                                             ephemeris=ephemeris)})
-    return out
 
 
 def main() -> None:

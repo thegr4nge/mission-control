@@ -1,0 +1,193 @@
+{
+ "spec": {
+  "title": "Venus Orbiter: Launch Window and Delta-v Study",
+  "goal": "Deliver a 400 kg (dry) smallsat orbiter into a 500 km circular Venus orbit, departing in the next two windows, with a 300 s monopropellant-class engine.",
+  "origin": "earth",
+  "destination": "venus",
+  "after": "2026-12-01",
+  "windows": 2,
+  "prepared_for": "Sample study",
+  "departure_altitude_km": 200,
+  "capture_altitude_km": 500,
+  "ephemeris": "jpl_lp",
+  "launch_period_tolerance_percent": 5.0,
+  "spacecraft": {
+   "dry_mass_kg": 400,
+   "propellant_kg": 900,
+   "isp_s": 300,
+   "margin_percent": 10,
+   "performs_departure_burn": false
+  },
+  "flybys": null,
+  "dsm": null
+ },
+ "generated_utc": "2026-12-01T03:16",
+ "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+ "opportunities": {
+  "origin": "earth",
+  "destination": "venus",
+  "after_utc": "2026-12-01T00:00",
+  "synodic_period_days": 583.9,
+  "opportunities": [
+   {
+    "best_c3": {
+     "origin": "earth",
+     "destination": "venus",
+     "departure_utc": "2028-03-26T00:26",
+     "arrival_utc": "2028-09-13T20:16",
+     "time_of_flight_days": 171.8,
+     "trajectory_type": "II",
+     "transfer_angle_deg": 231.5,
+     "c3_km2_s2": 9.107,
+     "vinf_departure_km_s": 3.018,
+     "vinf_arrival_km_s": 5.781,
+     "dv_departure_km_s": 3.631,
+     "dv_capture_km_s": 4.498,
+     "dv_total_km_s": 8.128,
+     "departure_orbit": "200 km circular at earth",
+     "capture_orbit": "300 km circular at venus",
+     "ephemeris": "jpl_lp",
+     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+    },
+    "suggested_earliest_departure": "2028-01-27",
+    "suggested_latest_departure": "2028-05-23",
+    "suggested_min_time_of_flight_days": 51.13,
+    "suggested_max_time_of_flight_days": 255.6
+   },
+   {
+    "best_c3": {
+     "origin": "earth",
+     "destination": "venus",
+     "departure_utc": "2029-10-27T05:34",
+     "arrival_utc": "2030-04-04T23:00",
+     "time_of_flight_days": 159.7,
+     "trajectory_type": "II",
+     "transfer_angle_deg": 214.9,
+     "c3_km2_s2": 7.932,
+     "vinf_departure_km_s": 2.816,
+     "vinf_arrival_km_s": 4.836,
+     "dv_departure_km_s": 3.579,
+     "dv_capture_km_s": 4.059,
+     "dv_total_km_s": 7.638,
+     "departure_orbit": "200 km circular at earth",
+     "capture_orbit": "300 km circular at venus",
+     "ephemeris": "jpl_lp",
+     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+    },
+    "suggested_earliest_departure": "2029-08-29",
+    "suggested_latest_departure": "2029-12-24",
+    "suggested_min_time_of_flight_days": 51.13,
+    "suggested_max_time_of_flight_days": 255.6
+   }
+  ],
+  "method": "Minimum C3 over times of flight from 0.35 to 1.75 Hohmann transfer times, on a departure grid of synodic period / 150 (at least 2 days); each minimum refined with find_launch_window."
+ },
+ "windows": [
+  {
+   "origin": "earth",
+   "destination": "venus",
+   "departure_utc": "2028-01-13T02:24",
+   "arrival_utc": "2028-07-25T22:19",
+   "time_of_flight_days": 194.8,
+   "trajectory_type": "II",
+   "transfer_angle_deg": 225.4,
+   "c3_km2_s2": 21.05,
+   "vinf_departure_km_s": 4.588,
+   "vinf_arrival_km_s": 3.535,
+   "dv_departure_km_s": 4.142,
+   "dv_capture_km_s": 3.526,
+   "dv_total_km_s": 7.668,
+   "departure_orbit": "200 km circular at earth",
+   "capture_orbit": "500 km circular at venus",
+   "ephemeris": "jpl_lp",
+   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+   "searched_departures": [
+    "2027-11-01T00:00",
+    "2028-08-19T00:00"
+   ],
+   "search": "16822 Lambert solves on a 2 day grid, refined to 0.1 days",
+   "departure_at_search_edge": false,
+   "time_of_flight_at_search_edge": false,
+   "minimum_c3_of_window_km2_s2": 9.107,
+   "window_past_its_best": false,
+   "launch_period": {
+    "tolerance_percent": 5.0,
+    "dv_limit_km_s": 8.051,
+    "opens_utc": "2027-11-25T00:00",
+    "closes_utc": "2028-04-13T00:00",
+    "length_days": 140.0,
+    "grid_step_days": 2.0,
+    "runs_into_search_edge": false,
+    "narrower_than_grid": false
+   }
+  },
+  {
+   "origin": "earth",
+   "destination": "venus",
+   "departure_utc": "2029-11-08T02:24",
+   "arrival_utc": "2030-02-23T19:55",
+   "time_of_flight_days": 107.7,
+   "trajectory_type": "I",
+   "transfer_angle_deg": 138.6,
+   "c3_km2_s2": 17.53,
+   "vinf_departure_km_s": 4.187,
+   "vinf_arrival_km_s": 3.519,
+   "dv_departure_km_s": 3.994,
+   "dv_capture_km_s": 3.52,
+   "dv_total_km_s": 7.514,
+   "departure_orbit": "200 km circular at earth",
+   "capture_orbit": "500 km circular at venus",
+   "ephemeris": "jpl_lp",
+   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+   "searched_departures": [
+    "2029-06-03T00:00",
+    "2030-03-22T00:00"
+   ],
+   "search": "16822 Lambert solves on a 2 day grid, refined to 0.1 days",
+   "departure_at_search_edge": false,
+   "time_of_flight_at_search_edge": false,
+   "minimum_c3_of_window_km2_s2": 7.932,
+   "window_past_its_best": false,
+   "launch_period": {
+    "tolerance_percent": 5.0,
+    "dv_limit_km_s": 7.89,
+    "opens_utc": "2029-08-28T00:00",
+    "closes_utc": "2029-11-24T00:00",
+    "length_days": 88.0,
+    "grid_step_days": 2.0,
+    "runs_into_search_edge": false,
+    "narrower_than_grid": false
+   }
+  }
+ ],
+ "best_direct_index": 1,
+ "routes": [
+  {
+   "kind": "direct",
+   "name": "Direct, Nov 2029",
+   "dv_total_km_s": 7.514,
+   "time_of_flight_days": 107.7,
+   "c3_km2_s2": 17.53,
+   "ref": [
+    "windows",
+    1
+   ],
+   "budget": {
+    "maneuvers_km_s": {
+     "Venus orbit insertion": 3.52
+    },
+    "required_km_s": 3.52,
+    "margin_percent": 10.0,
+    "required_with_margin_km_s": 3.872,
+    "available_km_s": 3.468,
+    "surplus_km_s": -0.4044,
+    "feasible": false,
+    "propellant_needed_kg": 1092.0,
+    "propellant_available_kg": 900.0,
+    "exhaust_velocity_km_s": 2.942,
+    "model": "Single stage, impulsive, dv = Isp g0 ln(wet mass / dry mass)."
+   }
+  }
+ ],
+ "recommended_route_index": 0
+}

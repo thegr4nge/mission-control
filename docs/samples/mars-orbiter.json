@@ -1,0 +1,193 @@
+{
+ "spec": {
+  "title": "Mars Orbiter: Launch Window and Delta-v Study",
+  "goal": "Put a 1,200 kg (dry) science orbiter into a 300 km circular Mars orbit at the earliest affordable opportunity, using a 320 s bipropellant engine for all post-launch burns.",
+  "origin": "earth",
+  "destination": "mars",
+  "after": "2026-12-01",
+  "windows": 2,
+  "prepared_for": "Sample study",
+  "departure_altitude_km": 200,
+  "capture_altitude_km": 300,
+  "ephemeris": "jpl_lp",
+  "launch_period_tolerance_percent": 5.0,
+  "spacecraft": {
+   "dry_mass_kg": 1200,
+   "propellant_kg": 1500,
+   "isp_s": 320,
+   "margin_percent": 10,
+   "performs_departure_burn": false
+  },
+  "flybys": null,
+  "dsm": null
+ },
+ "generated_utc": "2026-12-01T03:16",
+ "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+ "opportunities": {
+  "origin": "earth",
+  "destination": "mars",
+  "after_utc": "2026-12-01T00:00",
+  "synodic_period_days": 780.0,
+  "opportunities": [
+   {
+    "best_c3": {
+     "origin": "earth",
+     "destination": "mars",
+     "departure_utc": "2028-12-01T20:33",
+     "arrival_utc": "2029-10-16T01:27",
+     "time_of_flight_days": 318.2,
+     "trajectory_type": "II",
+     "transfer_angle_deg": 220.1,
+     "c3_km2_s2": 8.929,
+     "vinf_departure_km_s": 2.988,
+     "vinf_arrival_km_s": 3.263,
+     "dv_departure_km_s": 3.623,
+     "dv_capture_km_s": 2.411,
+     "dv_total_km_s": 6.034,
+     "departure_orbit": "200 km circular at earth",
+     "capture_orbit": "300 km circular at mars",
+     "ephemeris": "jpl_lp",
+     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+    },
+    "suggested_earliest_departure": "2028-09-14",
+    "suggested_latest_departure": "2029-02-17",
+    "suggested_min_time_of_flight_days": 90.6,
+    "suggested_max_time_of_flight_days": 453.0
+   },
+   {
+    "best_c3": {
+     "origin": "earth",
+     "destination": "mars",
+     "departure_utc": "2031-02-23T14:34",
+     "arrival_utc": "2032-01-10T02:40",
+     "time_of_flight_days": 320.5,
+     "trajectory_type": "II",
+     "transfer_angle_deg": 216.3,
+     "c3_km2_s2": 8.238,
+     "vinf_departure_km_s": 2.87,
+     "vinf_arrival_km_s": 5.553,
+     "dv_departure_km_s": 3.592,
+     "dv_capture_km_s": 3.946,
+     "dv_total_km_s": 7.538,
+     "departure_orbit": "200 km circular at earth",
+     "capture_orbit": "300 km circular at mars",
+     "ephemeris": "jpl_lp",
+     "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds)."
+    },
+    "suggested_earliest_departure": "2030-12-07",
+    "suggested_latest_departure": "2031-05-12",
+    "suggested_min_time_of_flight_days": 90.6,
+    "suggested_max_time_of_flight_days": 453.0
+   }
+  ],
+  "method": "Minimum C3 over times of flight from 0.35 to 1.75 Hohmann transfer times, on a departure grid of synodic period / 150 (at least 2 days); each minimum refined with find_launch_window."
+ },
+ "windows": [
+  {
+   "origin": "earth",
+   "destination": "mars",
+   "departure_utc": "2028-11-23T16:48",
+   "arrival_utc": "2029-09-19T19:11",
+   "time_of_flight_days": 300.1,
+   "trajectory_type": "II",
+   "transfer_angle_deg": 212.8,
+   "c3_km2_s2": 9.117,
+   "vinf_departure_km_s": 3.019,
+   "vinf_arrival_km_s": 2.971,
+   "dv_departure_km_s": 3.631,
+   "dv_capture_km_s": 2.253,
+   "dv_total_km_s": 5.884,
+   "departure_orbit": "200 km circular at earth",
+   "capture_orbit": "300 km circular at mars",
+   "ephemeris": "jpl_lp",
+   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+   "searched_departures": [
+    "2028-05-20T00:00",
+    "2029-06-14T00:00"
+   ],
+   "search": "37353 Lambert solves on a 2 day grid, refined to 0.1 days",
+   "departure_at_search_edge": false,
+   "time_of_flight_at_search_edge": false,
+   "minimum_c3_of_window_km2_s2": 8.929,
+   "window_past_its_best": false,
+   "launch_period": {
+    "tolerance_percent": 5.0,
+    "dv_limit_km_s": 6.178,
+    "opens_utc": "2028-10-27T00:00",
+    "closes_utc": "2028-12-14T00:00",
+    "length_days": 48.0,
+    "grid_step_days": 2.0,
+    "runs_into_search_edge": false,
+    "narrower_than_grid": false
+   }
+  },
+  {
+   "origin": "earth",
+   "destination": "mars",
+   "departure_utc": "2030-12-24T19:11",
+   "arrival_utc": "2031-10-03T21:36",
+   "time_of_flight_days": 283.1,
+   "trajectory_type": "II",
+   "transfer_angle_deg": 216.2,
+   "c3_km2_s2": 10.8,
+   "vinf_departure_km_s": 3.287,
+   "vinf_arrival_km_s": 3.48,
+   "dv_departure_km_s": 3.705,
+   "dv_capture_km_s": 2.536,
+   "dv_total_km_s": 6.241,
+   "departure_orbit": "200 km circular at earth",
+   "capture_orbit": "300 km circular at mars",
+   "ephemeris": "jpl_lp",
+   "model": "Patched conics: Sun-centred single-revolution prograde Lambert arcs, impulsive burns from/into circular orbits, planets as points except for flyby turning. Dates are UTC as pykep epochs (no leap seconds).",
+   "searched_departures": [
+    "2030-08-12T00:00",
+    "2031-09-06T00:00"
+   ],
+   "search": "37353 Lambert solves on a 2 day grid, refined to 0.1 days",
+   "departure_at_search_edge": false,
+   "time_of_flight_at_search_edge": false,
+   "minimum_c3_of_window_km2_s2": 8.238,
+   "window_past_its_best": false,
+   "launch_period": {
+    "tolerance_percent": 5.0,
+    "dv_limit_km_s": 6.553,
+    "opens_utc": "2030-11-26T00:00",
+    "closes_utc": "2031-01-21T00:00",
+    "length_days": 56.0,
+    "grid_step_days": 2.0,
+    "runs_into_search_edge": false,
+    "narrower_than_grid": false
+   }
+  }
+ ],
+ "best_direct_index": 0,
+ "routes": [
+  {
+   "kind": "direct",
+   "name": "Direct, Nov 2028",
+   "dv_total_km_s": 5.884,
+   "time_of_flight_days": 300.1,
+   "c3_km2_s2": 9.117,
+   "ref": [
+    "windows",
+    0
+   ],
+   "budget": {
+    "maneuvers_km_s": {
+     "Mars orbit insertion": 2.253
+    },
+    "required_km_s": 2.253,
+    "margin_percent": 10.0,
+    "required_with_margin_km_s": 2.478,
+    "available_km_s": 2.545,
+    "surplus_km_s": 0.0665,
+    "feasible": true,
+    "propellant_needed_kg": 1443.0,
+    "propellant_available_kg": 1500.0,
+    "exhaust_velocity_km_s": 3.138,
+    "model": "Single stage, impulsive, dv = Isp g0 ln(wet mass / dry mass)."
+   }
+  }
+ ],
+ "recommended_route_index": 0
+}

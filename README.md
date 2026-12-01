@@ -25,6 +25,7 @@ Physics is [pykep](https://esa.github.io/pykep/) (ESA Advanced Concepts Team). L
 | `web/` | three.js scene with a time slider, porkchop plot, mission log and crew chat |
 | `agents/` | Crew roles (flight director, navigator, propulsion), one model adapter for free-tier models, and the tool-calling loop |
 | `evals/` | Ten mission tasks with published answers, used to score models |
+| `reports/` | Mission feasibility studies: runs the tools for a TOML spec and writes a PDF report plus the raw tool outputs |
 
 ## Setup (Windows, Linux, macOS)
 
@@ -32,7 +33,7 @@ pykep has no Windows pip wheel, so the environment comes from conda-forge throug
 
 ```
 pixi install
-pixi run test          # about 100 tests; takes about 2 minutes
+pixi run test          # about 130 tests; takes about 4 minutes
 ```
 
 ## Use it
@@ -69,6 +70,19 @@ For Claude Desktop, add this to `claude_desktop_config.json`, changing the path 
 {"mcpServers": {"mission-control-physics": {"command": "pixi",
   "args": ["run", "--manifest-path", "C:\\path\\to\\mission-control\\pixi.toml", "mcp-server"]}}}
 ```
+
+**Write a feasibility study.** Describe the mission in a TOML file (see [`studies/`](studies/)), then:
+
+```
+pixi run study studies/mars-orbiter.toml     # writes studies/out/mars-orbiter.pdf and .json
+```
+
+The PDF has launch windows, a porkchop plot, the launch period, the recommended transfer, gravity-assist and
+deep-space-manoeuvre alternatives, a spacecraft Δv budget, and the verification table. Every number comes from a
+tool result, and the JSON beside it holds those results. The text is templated; no model writes it. Builds take
+about 10 s for a direct study and about 3 minutes with flybys and deep-space manoeuvres at thorough effort.
+Samples: [Mars](docs/samples/mars-orbiter.pdf), [Venus](docs/samples/venus-orbiter.pdf),
+[Mercury](docs/samples/mercury-orbiter.pdf).
 
 **Score models.** See [`evals/README.md`](evals/README.md) and the latest [`evals/RESULTS.md`](evals/RESULTS.md).
 
