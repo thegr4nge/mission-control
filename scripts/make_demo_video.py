@@ -29,7 +29,17 @@ from evals.runners import pixi_exe, server_params
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "docs" / "media" / "mission-control-demo.mp4"
-PORT, CDP_PORT, FPS, W, H = 8799, 9333, 20, 1280, 720
+PORT, CDP_PORT = 8799, 9333
+# Page size in CSS pixels, device pixel ratio, frame rate: set from the command line (see main). The
+# defaults make the 1280x720, 20 fps video on the progress page; --width 1920 --height 1080 --scale 2
+# --fps 60 makes a 3840x2160, 60 fps one with the same layout.
+W, H, SCALE, FPS = 1280, 720, 1.0, 20
+ENCODERS = {
+    "libx264": ["-c:v", "libx264", "-crf", "22"],
+    "h264_nvenc": ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0"],
+    "hevc_nvenc": ["-c:v", "hevc_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "21", "-b:v", "0",
+                   "-tag:v", "hvc1"],
+}
 # Crew transcripts replayed in the video (committed, so anyone can rebuild it).
 MARS = REPO / "docs" / "example-missions" / "mars-orbiter-2028.json"
 SATURN = REPO / "docs" / "example-missions" / "saturn-flyby-jupiter-assist.json"
@@ -76,7 +86,7 @@ OVERLAY_JS = r"""
   window.__zoom = (f) => { const c = __mc.camera, t = __mc.controls.target; c.position.sub(t).multiplyScalar(f).add(t); };
   window.__tab = (name) => document.querySelector(`nav button[data-tab="${name}"]`).click();
   window.__select = (kind, nth = 0) => {
-    const items = [...document.querySelectorAll('#log > li')].filter(li => li.querySelector('.kind').textContent === kind);
+    const items = [...document.querySelectorAll(`#log li.card[data-kind="${kind}"]`)];
     const li = items[items.length - 1 - nth]; if (li) li.click(); return !!li;
   };
   window.__crewBottom = () => { const t = document.getElementById('tab-crew'); t.scrollTop = t.scrollHeight; };
@@ -110,7 +120,7 @@ class Page:
 
     async def frame(self):
         await self.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        shot = await self.call("Page.captureScreenshot", format="jpeg", quality=88)
+        shot = await self.call("Page.captureScreenshot", format="jpeg", quality=92)
         import base64
         (self.dir / f"{self.frames:05d}.jpg").write_bytes(base64.b64decode(shot["data"]))
         self.frames += 1
@@ -173,7 +183,8 @@ async def record(frames_dir: Path):
         async with websockets.connect(page_ws, max_size=None) as cdp:
             p = Page(cdp)
             p.dir = frames_dir
-            await p.call("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=1, mobile=False)
+            await p.call("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=SCALE,
+                         mobile=False)
             await p.call("Page.navigate", url=f"http://127.0.0.1:{PORT}/")
             await asyncio.sleep(6)  # page, three.js from the CDN, planet orbits from pykep
             await p.js(OVERLAY_JS)
@@ -288,6 +299,19 @@ async def record(frames_dir: Path):
 
 
 def main() -> int:
+    import argparse
+    global W, H, SCALE, FPS, OUT
+    ap = argparse.ArgumentParser(description="Record the Mission Control demo video.")
+    ap.add_argument("--width", type=int, default=W, help="page width in CSS pixels")
+    ap.add_argument("--height", type=int, default=H, help="page height in CSS pixels")
+    ap.add_argument("--scale", type=float, default=SCALE, help="device pixel ratio (2 doubles the video resolution)")
+    ap.add_argument("--fps", type=int, default=FPS)
+    ap.add_argument("--encoder", choices=sorted(ENCODERS), default="libx264",
+                    help="h264_nvenc or hevc_nvenc encode on an NVIDIA GPU")
+    ap.add_argument("--gpu", action="store_true", help="render WebGL on the GPU instead of SwiftShader")
+    ap.add_argument("--out", type=Path, default=OUT)
+    a = ap.parse_args()
+    W, H, SCALE, FPS, OUT = a.width, a.height, a.scale, a.fps, a.out.resolve()
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         print("ffmpeg not found", file=sys.stderr)
@@ -302,7 +326,8 @@ def main() -> int:
                                   stderr=subprocess.DEVNULL)
         chrome = subprocess.Popen([find_browser(), "--headless=new", f"--remote-debugging-port={CDP_PORT}",
                                    f"--window-size={W},{H}", "--hide-scrollbars", "--mute-audio",
-                                   "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader",
+                                   *(["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=d3d11"] if a.gpu else
+                                     ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]),
                                    f"--user-data-dir={tmp / 'profile'}", "about:blank"],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -317,8 +342,8 @@ def main() -> int:
             n = asyncio.run(record(frames))
             print(f"captured {n} frames ({n / FPS:.1f} s of video) in {time.time() - t:.0f} s", flush=True)
             subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(frames / "%05d.jpg"),
-                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "22", "-movflags", "+faststart",
-                            str(OUT)], check=True)
+                            *ENCODERS[a.encoder], "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(OUT)],
+                           check=True)
             shutil.copy(frames / f"{n // 2:05d}.jpg", OUT.with_name("frame-mid.jpg"))
         finally:
             for proc in (chrome, bridge):

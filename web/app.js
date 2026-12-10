@@ -470,6 +470,7 @@ setInterval(() => { for (const g of state.groups.values()) if (!g.done && !g.fai
 function addLog(ev, live) {
   const li = document.createElement("li");
   li.className = "card" + (ev.kind === "study_verdict" ? " verdict" : "");
+  li.dataset.kind = ev.kind;  // a stable hook for scripts (scripts/make_demo_video.py)
   const when = ev.time_unix ? new Date(ev.time_unix * 1000).toISOString().slice(11, 16) + " UTC" : "";
   const label = ev.label && ev.kind !== "study_verdict" ? `<div class="csub">${esc(ev.label)}</div>` : "";
   li.innerHTML = `<span class="when">${esc(when)}</span><div class="ctitle">${esc(cardTitle(ev))}` +
