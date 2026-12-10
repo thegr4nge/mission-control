@@ -68,6 +68,8 @@ OVERLAY_JS = r"""
   d.style.cssText = 'position:fixed;left:16px;right:436px;top:56px;padding:10px 16px;border-radius:8px;' +
     'background:rgba(5,7,13,0.82);color:#fff;font:600 20px/1.35 system-ui,sans-serif;text-align:center;' +
     'z-index:50;transition:opacity .3s;opacity:0;pointer-events:none';
+  // keep the caption over the 3D view: the side panel's width scales with the window
+  d.style.right = (document.querySelector('aside').getBoundingClientRect().width + 16) + 'px';
   document.body.appendChild(d);
   const card = document.createElement('div');
   card.id = '__card';
