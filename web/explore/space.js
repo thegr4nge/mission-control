@@ -1,6 +1,7 @@
 // The world: one camera from sixty metres behind a spacecraft out to Neptune, without a cut.
-// Two scenes share the view. `far` is in AU (Sun, orbits, routes); `near` is in Earth radii (planets, craft).
-// Both are drawn relative to the camera, which stays at the origin, so nothing jitters at any scale.
+// Three scenes share the view, each with its own depth: `far` in AU (Sun, orbits, routes), then in Earth radii
+// `near` (planets) and `close` (the craft). No single depth buffer spans a twenty-metre ship and Jupiter.
+// All are drawn relative to the camera, which stays at the origin, so nothing jitters at any scale.
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -9,7 +10,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { createCraft } from "./craft.js";
 import { createEarth } from "./earth.js";
+import { createPlanet } from "./planets.js";
 import { AU_ER, EARTH_KM, clamp, conicAt, conicParam, glide, mix, siderealAngle, smooth, trackAt } from "./lib.js";
 
 export const draw = (p) => [p[0], p[2], -p[1]];            // ecliptic to the scene's y-up axes
@@ -24,9 +27,9 @@ const RAD = Math.PI / 180;
 export async function createSpace(canvas, system, positions) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.autoClear = false;
-  const far = new THREE.Scene(), near = new THREE.Scene(), sys = new THREE.Group();
+  const far = new THREE.Scene(), near = new THREE.Scene(), close = new THREE.Scene(), sys = new THREE.Group();
   far.add(sys);
-  const farCam = new THREE.PerspectiveCamera(38, 1, 1e-4, 900), nearCam = new THREE.PerspectiveCamera(38, 1, 1e-6, 1e5);
+  const farCam = new THREE.PerspectiveCamera(38, 1, 1e-4, 900), nearCam = new THREE.PerspectiveCamera(38, 1, 1e-3, 1e5), closeCam = new THREE.PerspectiveCamera(38, 1, 1e-6, 1);
   const loader = new THREE.TextureLoader(); loader.setCrossOrigin("anonymous");
   const bodies = system.bodies, at = (name, mjd) => draw(trackAt(bodies[name], positions, mjd));
 
@@ -89,55 +92,15 @@ export async function createSpace(canvas, system, positions) {
   const earth = createEarth(loader); near.add(earth.group);
   const globes = { earth: { group: earth.group, radius: 1 } };
   for (const n of names) if (n !== "earth") {
-    const radius = bodies[n].radius_km / EARTH_KM, [, a, b, band] = LOOK[n], group = new THREE.Group(), u = { sun: { value: new THREE.Vector3(1, 0, 0) }, map: { value: null }, hasMap: { value: 0 },
-      a: { value: new THREE.Color(a) }, b: { value: new THREE.Color(b) }, band: { value: band } };
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(radius, 128, 96), new THREE.ShaderMaterial({ uniforms: u,
-      vertexShader: "varying vec3 vN, vP, vO; varying vec2 vUv; void main(){ vUv = uv; vO = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `uniform vec3 sun, a, b; uniform float band, hasMap; uniform sampler2D map; varying vec3 vN, vP, vO; varying vec2 vUv;
-        float h(vec3 p){ return fract(sin(dot(p, vec3(17.1, 113.5, 71.7))) * 43758.5453); }
-        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
-          return mix(mix(mix(h(i), h(i + e.yxx), f.x), mix(h(i + e.xyx), h(i + e.yyx), f.x), f.y), mix(mix(h(i + e.xxy), h(i + e.yxy), f.x), mix(h(i + e.xyy), h(i + e.yyy), f.x), f.y), f.z); }
-        float fbm(vec3 p){ float s = 0.0, w = 0.5; for (int i = 0; i < 5; i++) { s += w * n3(p); p *= 2.07; w *= 0.5; } return s; }
-        void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float l = dot(n, sun);
-          vec3 q = vO * mix(5.0, 2.0, band); q.y *= mix(1.0, 9.0, band); float t = fbm(q + fbm(q * 1.7) * 0.9);
-          vec3 c = mix(b, a, smoothstep(0.28, 0.72, t)); if (hasMap > 0.5) { c = texture2D(map, vUv).rgb; float g = dot(c, vec3(0.35, 0.5, 0.15)); c = mix(vec3(g), c, 0.55) * vec3(1.62, 0.98, 0.62); }
-          float rim = pow(clamp(1.0 - dot(n, v), 1e-4, 1.0), 3.5);
-          gl_FragColor = vec4(c * (max(l, 0.0) * 2.1 + 0.004) + mix(a, vec3(1.0, 0.75, 0.6), 0.4) * rim * smoothstep(-0.15, 0.5, l) * 0.65, 1.0); }` }));
-    group.add(ball);
-    if (n === "saturn") {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 1.24, radius * 2.27, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { r: { value: radius } },
-        vertexShader: "varying float d; void main(){ d = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: "uniform float r; varying float d; void main(){ float x = d / r; float a = 0.55 + 0.35 * sin(x * 90.0) * sin(x * 37.0); a *= smoothstep(1.24, 1.34, x) * smoothstep(2.27, 2.2, x) * (1.0 - smoothstep(0.03, 0.0, abs(x - 1.98)) * 0.9); gl_FragColor = vec4(vec3(0.92, 0.82, 0.64) * a, a); }" }));
-      ring.rotation.x = -Math.PI / 2; group.add(ring); group.rotation.set(26.7 * RAD, 0, 0.1);
-    }
-    group.visible = false; near.add(group); globes[n] = { group, radius, u };
-  }
-  async function loadMars() {                              // NASA Mars Trek: the Viking colour mosaic, 8 by 4 tiles
-    const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d");
-    await Promise.all(Array.from({ length: 32 }, (_, k) => new Promise((ok, no) => { const i = new Image(), col = k % 8, row = k >> 3; i.crossOrigin = "anonymous";
-      i.onload = () => { x.drawImage(i, col * 256, row * 256); ok(); }; i.onerror = no; i.src = `https://trek.nasa.gov/tiles/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m/1.0.0/default/default028mm/2/${row}/${col}.jpg`; })));
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; globes.mars.u.map.value = t; globes.mars.u.hasMap.value = 1;
+    globes[n] = createPlanet(n, bodies[n].radius_km / EARTH_KM, LOOK[n], renderer); near.add(globes[n].group);
   }
 
-  // ---- the craft: bus, dish, wings, engine. One unit is twenty metres.
-  const craft = new THREE.Group(), UNIT = 0.02 / EARTH_KM;
-  const sunlight = new THREE.DirectionalLight(0xfff1dc, 3.4), fill = new THREE.HemisphereLight(0x9db8e0, 0x1a1410, 0.55), rim = new THREE.DirectionalLight(0x8fb4ff, 1.5), fire = new THREE.PointLight(0xffb070, 0, 0, 0); near.add(sunlight, sunlight.target, fill, rim, rim.target);
-  const flame = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.2, 2.1, 48, 24, true).translate(0, -1.05, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { on: { value: 0 }, t: { value: 0 } },
-    vertexShader: "varying float y; varying vec3 n, e; void main(){ y = -position.y / 2.1; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }",
-    fragmentShader: `uniform float on, t; varying float y; varying vec3 n, e; void main(){ float soft = pow(abs(dot(normalize(n), normalize(e))) + 1e-4, 2.4), knots = 0.78 + 0.22 * sin(y * 46.0 - t * 30.0), k = clamp(1.0 - y, 0.0, 1.0), fade = k * k * sqrt(k);
-      gl_FragColor = vec4((mix(vec3(0.55, 0.68, 1.0), vec3(0.9, 0.45, 0.25), smoothstep(0.0, 0.55, y)) * 0.7 + vec3(1.0, 0.9, 0.75) * pow(k + 1e-4, 12.0)) * soft * fade * knots * on, 1.0); }` }));
-  {
-    const gold = new THREE.MeshStandardMaterial({ color: 0xc08a3a, metalness: 0.9, roughness: 0.34 }), white = new THREE.MeshStandardMaterial({ color: 0xe9ecef, metalness: 0.15, roughness: 0.5 }),
-      dark = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.8, roughness: 0.4 }), cell = new THREE.MeshStandardMaterial({ color: 0x1b3d86, emissive: 0x071536, metalness: 0.5, roughness: 0.28, side: THREE.DoubleSide });
-    const put = (g, m, x = 0, y = 0, z = 0, r) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (r) o.rotation.set(...r); craft.add(o); return o; };
-    put(new THREE.BoxGeometry(0.42, 0.62, 0.42), gold); put(new THREE.CylinderGeometry(0.1, 0.2, 0.16, 8), dark, 0, 0.39, 0);
-    const dish = new THREE.SphereGeometry(0.46, 48, 20, 0, 6.2832, 0, 0.82); put(dish, Object.assign(white.clone(), { side: THREE.DoubleSide }), 0, 0.9, 0, [Math.PI, 0, 0]); put(new THREE.CylinderGeometry(0.012, 0.012, 0.36), dark, 0, 0.74, 0);
-    put(new THREE.CylinderGeometry(0.06, 0.13, 0.2, 24, 1, true), Object.assign(dark.clone(), { side: THREE.DoubleSide }), 0, -0.4, 0);
-    for (const s of [-1, 1]) { put(new THREE.CylinderGeometry(0.014, 0.014, 0.3), dark, s * 0.34, 0, 0, [0, 0, Math.PI / 2]);
-      for (let k = 0; k < 3; k++) { put(new THREE.BoxGeometry(0.5, 0.62, 0.012), cell, s * (0.74 + k * 0.52), 0, 0); for (let j = -2; j <= 2; j++) put(new THREE.BoxGeometry(0.5, 0.006, 0.016), dark, s * (0.74 + k * 0.52), j * 0.122, 0); } }
-    flame.position.y = -0.48; fire.position.y = -0.8; craft.add(flame, fire);
-  }
-  craft.scale.setScalar(UNIT); craft.visible = false; near.add(craft);
+  // ---- the craft, and the light on it
+  const UNIT = 0.02 / EARTH_KM, ship = createCraft(renderer, UNIT), craft = ship.group, flame = ship.flame; close.add(craft);
+  const sunlight = new THREE.DirectionalLight(0xfff1dc, 3.4), fill = new THREE.HemisphereLight(0x9db8e0, 0x1a1410, 0.28), rim = new THREE.DirectionalLight(0x8fb4ff, 0.5); close.add(sunlight, sunlight.target, fill, rim, rim.target);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;      // only the craft casts, on itself
+  sunlight.castShadow = true; sunlight.shadow.mapSize.set(2048, 2048); sunlight.shadow.bias = -0.0008; sunlight.shadow.normalBias = 0.004 * UNIT;
+  Object.assign(sunlight.shadow.camera, { left: -2.4 * UNIT, right: 2.4 * UNIT, top: 2.4 * UNIT, bottom: -2.4 * UNIT, near: UNIT, far: 12 * UNIT });
 
   // ---- the chosen route, and the part already flown
   const N = 220, path = () => { const g = new LineGeometry(); g.setPositions(new Float32Array(N * 3)); return g; };
@@ -162,9 +125,9 @@ export async function createSpace(canvas, system, positions) {
 
   // ---- drawing
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }), composer = new EffectComposer(renderer, target);
-  const p1 = new RenderPass(far, farCam), p2 = new RenderPass(near, nearCam); p2.clear = false; p2.clearDepth = true;
+  const p1 = new RenderPass(far, farCam), p2 = new RenderPass(near, nearCam), p3 = new RenderPass(close, closeCam); p2.clear = p3.clear = false; p2.clearDepth = p3.clearDepth = true;
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.30, 0.7, 0.86);
-  composer.addPass(p1); composer.addPass(p2); composer.addPass(bloom); composer.addPass(new OutputPass());
+  composer.addPass(p1); composer.addPass(p2); composer.addPass(p3); composer.addPass(bloom); composer.addPass(new OutputPass());
   const size = { w: 1, h: 1, q: 1 };
   function resize(q = size.q) {
     size.w = canvas.clientWidth || innerWidth; size.h = canvas.clientHeight || innerHeight; size.q = q;
@@ -209,8 +172,8 @@ export async function createSpace(canvas, system, positions) {
       const e = at("earth", rig.mjd), o = add(rig.cam, e, -1), r = Math.hypot(...o) * AU_ER, near = 1.34, floor = 1.04;
       if (r < near && r > 0) rig.cam = add(e, o, (floor + (near - floor) * (r / near) ** (near / (near - floor))) / r);
     }
-    for (const c of [farCam, nearCam]) { c.position.set(0, 0, 0); c.up.set(0, 1, 0); c.lookAt(...dirOf(rig.az, rig.el).map((x) => -x)); c.aspect = size.w / size.h; c.setViewOffset(size.w, size.h, -rig.ox * size.w, rig.oy * size.h, size.w, size.h); }
-    farCam.near = clamp(dist * 0.05, 1e-10, 1e-3); nearCam.near = Math.max(dist * AU_ER * 0.12, 4e-7); nearCam.far = Math.max(nearCam.near * 1e7, 60); nearCam.updateProjectionMatrix(); farCam.updateProjectionMatrix();
+    for (const c of [farCam, nearCam, closeCam]) { c.position.set(0, 0, 0); c.up.set(0, 1, 0); c.lookAt(...dirOf(rig.az, rig.el).map((x) => -x)); c.aspect = size.w / size.h; c.setViewOffset(size.w, size.h, -rig.ox * size.w, rig.oy * size.h, size.w, size.h); }
+    farCam.near = clamp(dist * 0.05, 1e-10, 1e-3); closeCam.near = Math.max(dist * AU_ER * 0.12, 4e-7); closeCam.far = closeCam.near * 2e3; closeCam.updateProjectionMatrix(); farCam.updateProjectionMatrix();
   }
   const v4 = new THREE.Vector3();
   /** Screen position (CSS px) of a scene point in AU; null when behind the camera. */
@@ -220,21 +183,22 @@ export async function createSpace(canvas, system, positions) {
   function aim(x, y) { ray.setFromCamera(new THREE.Vector2(x / size.w * 2 - 1, 1 - y / size.h * 2), farCam); return ray.ray.direction.toArray(); }
 
   const yearPart = (b, mjd) => { const k = b.ellipse, t = k ? (mjd - k.epoch_mjd2000) / k.period_days : (mjd - b.start_mjd2000) / b.period_days; return t - Math.floor(t); };
-  let clock = 0; const onFrame = [], dist = () => rig.dist;
+  const toSun = new THREE.Vector3(); let clock = 0; const onFrame = [], dist = () => rig.dist;
   function frame(dt) {
     clock += dt; for (const f of onFrame) f(dt);
     stepRig(dt); const { cam, mjd } = rig, neg = cam.map((x) => -x);
-    sys.position.set(...neg); glowHold.position.set(...neg); farCam.updateMatrixWorld(); nearCam.updateMatrixWorld();
+    sys.position.set(...neg); glowHold.position.set(...neg); farCam.updateMatrixWorld(); nearCam.updateMatrixWorld(); closeCam.updateMatrixWorld(); let gap = 1e4;
     const sd = Math.hypot(...cam); sun.quaternion.copy(farCam.quaternion); sun.scale.setScalar(sd * 0.5); sun.material.uniforms.core.value = Math.max(0.00465 / sd / 0.5, 0.0075);
     names.forEach((n, i) => {
       const p = at(n, mjd), rel = add(p, cam, -1), d = Math.hypot(...rel), g = globes[n], px = g.radius / (d * AU_ER) / Math.tan(19 * RAD) * size.h; apparent[n] = px;
       bPos.set(p, 3 * i); bSize[i] = 30 * (1 - smooth(3, 9, px)) * (orbits[n].gain > 0.02 || n === "earth" ? 1 : 0);
-      g.group.visible = px > 1.5; if (g.group.visible) { g.group.position.set(...rel.map((x) => x * AU_ER)); const s = p.map((x) => -x / Math.hypot(...p)); if (n === "earth") earth.sun.set(...s); else g.u.sun.value.set(...s); }
+      g.group.visible = px > 1.5; if (g.group.visible) { gap = Math.min(gap, d * AU_ER - g.radius * (n === "saturn" ? 2.3 : 1.03)); g.group.position.set(...rel.map((x) => x * AU_ER)); const s = p.map((x) => -x / Math.hypot(...p)); if (n === "earth") earth.sun.set(...s); else { g.u.sun.value.set(...s); g.u.centre.value.copy(g.group.position); } }
       const o = orbits[n]; o.gain = mix(o.gain, o.want, 1 - Math.exp(-dt * 2.6)); o.line.material.uniforms.gain.value = o.gain * smooth(2e-3, 3e-2, rig.dist); o.line.visible = o.gain > 0.004; o.line.material.uniforms.now.value = yearPart(bodies[n], mjd);
     });
+    nearCam.near = clamp(gap * 0.3, 2e-3, 1e3); nearCam.updateProjectionMatrix();
     for (const k of ["position", "size"]) bg.attributes[k].needsUpdate = true;
     earth.centre.value.copy(earth.group.position); earth.spin.rotation.y = siderealAngle(mjd);
-    if (craft.visible) { const p = craft.userData.at(); craft.position.set(...add(p, cam, -1).map((x) => x * AU_ER)); sunlight.position.copy(craft.position).addScaledVector(v4.set(...p).normalize(), -1); sunlight.target.position.copy(craft.position); sunlight.target.updateMatrixWorld(); flame.material.uniforms.t.value = clock; fire.intensity = flame.material.uniforms.on.value * 3;
+    if (craft.visible) { const p = craft.userData.at(); craft.position.set(...add(p, cam, -1).map((x) => x * AU_ER)); toSun.set(...p).normalize().negate(); sunlight.position.copy(craft.position).addScaledVector(toSun, 6 * UNIT); sunlight.target.position.copy(craft.position); sunlight.target.updateMatrixWorld(); ship.update(toSun, dt, clock); renderer.shadowMap.needsUpdate = rig.dist * AU_ER < 60 * UNIT;
       const e = at("earth", mjd), out = add(p, e, -1), el = Math.hypot(...out), shade = el * AU_ER < 30 && (out[0] * p[0] + out[1] * p[1] + out[2] * p[2]) / el / Math.hypot(...p) > 0.15 ? 0.06 : 1; sunlight.intensity = mix(sunlight.intensity, 3.4 * shade, 1 - Math.exp(-dt * 1.5));
       const side = dirOf(rig.az + 2.3, 0.5); rim.position.copy(craft.position).add(v4.set(...side)); rim.target.position.copy(craft.position); rim.target.updateMatrixWorld();
       shipDot.position.set(...add(p, cam, -1)); dg.attributes.size.array[0] = 26 * smooth(4e-9, 6e-8, rig.dist); dg.attributes.size.needsUpdate = true; }
@@ -246,9 +210,9 @@ export async function createSpace(canvas, system, positions) {
     renderer.setClearColor(0, 1); renderer.clear(); composer.render(dt);
   }
   /** Build every shader before it is needed, without blocking: no hitch when a planet first appears. */
-  const warm = () => Promise.all([renderer.compileAsync(near, nearCam), renderer.compileAsync(far, farCam)]);
+  const warm = () => Promise.all([renderer.compileAsync(near, nearCam), renderer.compileAsync(close, closeCam), renderer.compileAsync(far, farCam)]);
   const probe = new Uint8Array(4), gl = renderer.getContext();
   /** Milliseconds one frame really costs this machine, display timing aside (it waits for the GPU once). */
   function cost() { const t = performance.now(); frame(0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); return performance.now() - t; }
-  return { apparent, cost, warm, renderer, size, resize, rig, go, frame, onFrame, project, aim, anglesOf, dirOf, at, earth, globes, orbits, craft, flame, setRoute, setFlown, setSwarm, glowQuad, loadMars, bodies, names, look: LOOK, UNIT, still };
+  return { apparent, cost, warm, renderer, size, resize, rig, go, frame, onFrame, project, aim, anglesOf, dirOf, at, earth, globes, orbits, craft, flame, setRoute, setFlown, setSwarm, glowQuad, bodies, names, look: LOOK, UNIT, still };
 }

@@ -13,7 +13,7 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const month = (m) => { const d = mjdDate(m); return `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 const day = (m) => `${mjdDate(m).getUTCDate()} ${month(m)}`;
 const isoToMjd = (iso) => Date.parse(iso) / 864e5 - 10957;
-const years = (d) => (d < 700 ? `${Math.round(d)} days` : `${(d / 365.25).toFixed(1)} years`);
+const years = (d) => (d < 700 ? `${Math.round(d)} ${Math.round(d) === 1 ? "day" : "days"}` : `${(d / 365.25).toFixed(1)} years`);
 const kms = (v) => `${sf4(v)} km/s`;
 const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 const json = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); };
@@ -160,8 +160,9 @@ $("more").textContent = `All ${sites.length} sites`;
 $("more").onclick = () => { const on = $("sites").classList.toggle("all"); text("more", on ? "Fewer sites" : `All ${sites.length} sites`); $("more").setAttribute("aria-expanded", String(on)); if (!on) $("sites").scrollTop = 0; };
 function pickSite(s) { m.site = s; pins.hot = -1; enter("site"); }
 
+let sharp = null; const sharpen = (s) => { if (s && s !== sharp) { sharp = s; S.earth.loadNear(s.lat, s.lon); } };
 function fillSite() {
-  const s = m.site, mine = token, dir = (v, a, b) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? a : b}`;
+  sharpen(m.site); const s = m.site, mine = token, dir = (v, a, b) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? a : b}`;
   text("site-name", s.name); text("site-where", s.country || (S.earth.isSea(s.lat, s.lon) ? "Your own sea platform" : "Your own pad"));
   const rows = { weather: ["On the pad now", "Asking the weather service"], next: s.id ? ["Next real launch", "Checking the schedule"] : null };
   const put = () => {
@@ -243,7 +244,7 @@ function swept(c) {
   return a[0] * b[1] - a[1] * b[0] < 0 ? 360 - d : d;
 }
 async function openField(mine) {
-  const p = m.planet; text("field-title", `Every way to ${cap(p)}`); text("why", "Laying out the routes."); $("facts").replaceChildren(); text("fate", "");
+  const p = m.planet; S.globes[p].loadMap(); text("field-title", `Every way to ${cap(p)}`); text("why", "Laying out the routes."); $("facts").replaceChildren(); text("fate", "");
   fields[p] ??= loadField(`./data/earth-${p}`);
   let f; try { f = await fields[p]; } catch (e) { delete fields[p]; text("why", "The routes didn't load. Choose the planet again to retry."); throw e; }
   if (mine !== token) return;
@@ -330,7 +331,7 @@ async function launch() {
 
   // The ship starts in low orbit above the pad, and passes beside the far planet rather than through it.
   const F = flight = { f: 0, u: 0, k, o, dep: home, tof: m.tof, secs: 32, playing: true, scrub: false, burn: 0, run: false };
-  const R = S.globes[m.planet].radius, low = R * (o === "flyby" ? 3.4 : 1.6), end = draw(conicAt(k, k.s1)), sunward = end.map((x) => -x / Math.hypot(...end)), side = [sunward[2], 0.35, -sunward[0]], sl = Math.hypot(...side);
+  const R = S.globes[m.planet].radius, low = R * (o === "flyby" ? 3.4 : m.planet === "saturn" ? 2.7 : 1.6), end = draw(conicAt(k, k.s1)), sunward = end.map((x) => -x / Math.hypot(...end)), side = [sunward[2], 0.35, -sunward[0]], sl = Math.hypot(...side);
   const beside = sunward.map((x, i) => x * 0.72 + side[i] / sl * 0.7), onPath = (f) => draw(conicAt(k, conicParam(k, f)));
   F.at = () => {
     const t = F.dep + F.f * F.tof, home0 = F.f < 0.5, c = S.at(home0 ? "earth" : m.planet, t), d = onPath(F.f).map((x, i) => (x - c[i]) * AU_ER);
@@ -392,7 +393,8 @@ function finish() {
   flight.run = false; flight.burn = 0; show("end"); sound.chord(o === "orbit");
   if (o === "orbit") {
     text("end-title", `You made it to ${p}.`); text("end-line", `${years(m.tof)} after leaving ${from}, your ship is in ${field.meta.capture_apoapsis_km ? "a long, looping orbit" : "orbit"}.`);
-    S.go({ focus: () => S.at(m.planet, rig.mjd), dist: S.globes[m.planet].radius * 3.3 * ER, ox, oy: wide() ? 0 : 0.2 }, 4.5);
+    const sun = S.anglesOf(S.at(m.planet, rig.mjd).map((x) => -x));   // end with the lit side away from the words
+    S.go({ focus: () => S.at(m.planet, rig.mjd), az: sun.az - 1.15, el: 0.22, dist: S.globes[m.planet].radius * (m.planet === "saturn" ? 7 : 3.3) * ER, ox: ox + (m.planet === "saturn" && wide() ? 0.05 : 0), oy: wide() ? 0 : 0.2 }, 4.5);
   } else if (o === "flyby") {
     text("end-title", `${p} went by.`);
     text("end-line", `You arrived at ${kms(g("vinf_arrival_km_s"))} with too little left to brake. Ignoring ${p}'s own tug, the ship stays on this path round the Sun.`);
@@ -483,4 +485,4 @@ S.earth.loadLive(4096).then((d) => {
   if (d) S.onFrame.push((dt) => { S.earth.liveMix.value = Math.min(1, S.earth.liveMix.value + dt / 3); });
   if (d && S.renderer.capabilities.maxTextureSize >= 8192 && innerWidth * devicePixelRatio > 1500) S.earth.loadLive(8192);   // then the sharper one, in place
 });
-S.loadMars().catch(() => { /* the painted Mars stays */ });
+sharpen(m.site);                                                // a link can skip the launch-site step

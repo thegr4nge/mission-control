@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { conicAt, conicParam, decodeMission, encodeMission, explain, latLonToVec, orbitTilt, outcome, siderealAngle, spinSpeed, swing, trackAt, vecToLatLon } from "../explore/lib.js";
+import { conicAt, conicParam, decodeMission, encodeMission, explain, latLonToVec, orbitTilt, outcome, poleVec, siderealAngle, spinSpeed, swing, trackAt, vecToLatLon } from "../explore/lib.js";
 
 test("the craft is where pykep's propagator puts it, before, at and after arrival", () => {
   for (const k of JSON.parse(readFileSync(new URL("./conics.fixture.json", import.meta.url))))
@@ -56,4 +56,9 @@ test("every Explorer script parses as a module", () => {
     const r = spawnSync(process.execPath, ["--input-type=module", "--check", "-"], { input: readFileSync(new URL(f, dir)) });
     assert.equal(r.status, 0, `${f}: ${r.stderr}`);
   }
+});
+
+test("planet poles: Earth's leans 23.44 degrees off the ecliptic, Saturn's 28.05", () => {
+  const off = (ra, dec) => Math.acos(poleVec(ra, dec)[1]) * 180 / Math.PI;
+  assert.ok(Math.abs(off(0, 90) - 23.4393) < 1e-3); assert.ok(Math.abs(off(40.589, 83.537) - 28.05) < 0.05);
 });

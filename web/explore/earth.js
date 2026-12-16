@@ -10,7 +10,7 @@ void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal);
   vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const SURFACE_FRAG = `
-uniform sampler2D dayMap, nightMap, packMap, liveMap; uniform vec3 sun; uniform float reveal, liveMix;
+uniform sampler2D dayMap, nightMap, packMap, liveMap, dayPatch, nightPatch; uniform vec4 box; uniform vec2 patchMix; uniform vec3 sun; uniform float reveal, liveMix;
 varying vec2 vUv; varying vec3 vN; varying vec3 vP;
 void main(){
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
@@ -33,9 +33,11 @@ void main(){
   vec3 warm = mix(vec3(1.0, 0.42, 0.18), vec3(1.0), smoothstep(0.0, 0.32, flatLight)); // low sun through air
   vec3 lit = ground * shade * max(light, 0.0) * 1.3 * warm + glint * vec3(1.0, 0.86, 0.66);
   lit = mix(lit, vec3(0.96, 0.98, 1.0) * max(flatLight * 1.25, 0.0) * warm, cloud * 0.92);
+  vec2 at = (vUv - box.xy) / (box.zw - box.xy), edge = smoothstep(vec2(0.0), vec2(0.12), at) * smoothstep(vec2(0.0), vec2(0.12), 1.0 - at); float inside = edge.x * edge.y;   // the sharp picture round the launch site
   vec3 lights = texture2D(nightMap, vUv).rgb; lights = pow(lights + 1e-5, vec3(1.35)) * vec3(1.6, 1.12, 0.62) * 1.9;
+  if (inside * patchMix.y > 0.0) { vec3 s = texture2D(nightPatch, at).rgb; float g = max(dot(s, vec3(0.4, 0.4, 0.2)) - 0.10, 0.0) / 0.9; lights = mix(lights, mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.80, 0.54), g) * pow(g + 1e-5, 1.7) * 2.3, inside * patchMix.y); }
   // NASA's photo of the last full day, where the satellite had daylight; the drawn map fills the polar night
-  vec3 live = texture2D(liveMap, vUv).rgb;
+  vec3 live = texture2D(liveMap, vUv).rgb; if (inside * patchMix.x > 0.0) live = mix(live, texture2D(dayPatch, at).rgb, inside * patchMix.x);
   float seen = liveMix * smoothstep(0.004, 0.03, max(live.r, max(live.g, live.b))) * (1.0 - smoothstep(1.02, 1.12, lat));
   float liveCloud = smoothstep(0.22, 0.75, min(live.r, min(live.g, live.b)));
   vec3 photo = live * warm * (max(mix(light, flatLight, liveCloud), 0.0) * 1.25) + glint * (1.0 - liveCloud) * vec3(0.7, 0.6, 0.45);
@@ -86,7 +88,8 @@ export function createEarth(loader, quality = { steps: 12, lightSteps: 3 }) {
   const surface = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), new THREE.ShaderMaterial({
     vertexShader: SURFACE_VERT, fragmentShader: SURFACE_FRAG,
     uniforms: { dayMap: { value: tex("earth_day_4096.jpg", true) }, nightMap: { value: tex("earth_night_4096.jpg", true) },
-      packMap: { value: tex("earth_bump_roughness_clouds_4096.jpg") }, sun: { value: sun }, reveal, liveMap: { value: blank }, liveMix },
+      packMap: { value: tex("earth_bump_roughness_clouds_4096.jpg") }, sun: { value: sun }, reveal, liveMap: { value: blank }, liveMix,
+      dayPatch: { value: blank }, nightPatch: { value: blank }, box: { value: new THREE.Vector4(0, 0, 1, 1) }, patchMix: { value: new THREE.Vector2() } },
   }));
   const air = new THREE.Mesh(new THREE.SphereGeometry(1.022, 128, 96), new THREE.ShaderMaterial({
     defines: { STEPS: quality.steps, LSTEPS: quality.lightSteps },
@@ -101,8 +104,27 @@ export function createEarth(loader, quality = { steps: 12, lightSteps: 3 }) {
   tilt.rotation.x = -THREE.MathUtils.degToRad(23.4392911);
   tilt.add(spin);
   group.add(tilt, air);
+  const GIBS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg";
+  let shown = null, spot = 0;
+  /** The land round a launch site, about ten times sharper: the same day's photo, and NASA's map of city lights. */
+  async function loadNear(lat, lon) {
+    const mine = ++spot, U = surface.material.uniforms, dLat = 20, dLon = Math.min(24 / Math.cos(lat * Math.PI / 180), 60), la = Math.min(Math.max(lat, dLat - 90), 90 - dLat), lo = Math.min(Math.max(lon, dLon - 180), 180 - dLon);
+    const bbox = [la - dLat, lo - dLon, la + dLat, lo + dLon].map((x) => x.toFixed(3)), h = 3072, w = Math.min(Math.round(h * dLon / dLat), 4096); U.patchMix.value.set(0, 0);
+    const get = async (layer) => {
+      const r = await fetch(`${GIBS}&LAYERS=${layer}&BBOX=${bbox}&WIDTH=${w}&HEIGHT=${h}`), t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: "flipY" }));
+      t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t;
+    };
+    const set = (key, axis) => (t) => {
+      if (mine !== spot) { t.dispose(); return; }
+      const old = U[key].value, t0 = performance.now(); U[key].value = t; if (old !== blank) old.dispose(); U.box.value.set((lo - dLon + 180) / 360, (la - dLat + 90) / 180, (lo + dLon + 180) / 360, (la + dLat + 90) / 180);
+      const rise = () => { if (mine !== spot) return; const k = Math.min((performance.now() - t0) / 1200, 1); U.patchMix.value[axis] = k; if (k < 1) requestAnimationFrame(rise); }; rise();
+    };
+    const day = await Promise.resolve(shown).catch(() => null); if (mine !== spot) return;
+    await Promise.allSettled([get("VIIRS_CityLights_2012").then(set("nightPatch", "y")), day && get(`VIIRS_NOAA20_CorrectedReflectance_TrueColor&TIME=${day}`).then(set("dayPatch", "x"))]);
+  }
   /** Yesterday's Earth from NASA GIBS. Tries back a few days; resolves to the date shown, or null. */
-  async function loadLive(size = 4096) {
+  const loadLive = (size) => { const p = fetchLive(size); shown ||= p; return p; };
+  async function fetchLive(size = 4096) {
     for (let back = 1; back <= 4; back++) {
       const day = new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
       const url = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
@@ -120,7 +142,7 @@ export function createEarth(loader, quality = { steps: 12, lightSteps: 3 }) {
     }
     return null;
   }
-  return { group, spin, tilt, surface, air, sun, reveal, liveMix, centre, loadLive, isSea };
+  return { group, spin, tilt, surface, air, sun, reveal, liveMix, centre, loadLive, loadNear, isSea };
 }
 
 function mostlyFull(img) {

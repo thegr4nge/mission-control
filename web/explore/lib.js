@@ -70,6 +70,12 @@ export function swing(d, rest, low) {
   return v.map((x) => x / n * r);
 }
 
+/** The way a north pole points (right ascension and declination, degrees), on the scene's y-up ecliptic axes. */
+export function poleVec(ra, dec) {
+  const D = Math.PI / 180, e = 23.4392911 * D, x = Math.cos(dec * D) * Math.cos(ra * D), y = Math.cos(dec * D) * Math.sin(ra * D), z = Math.sin(dec * D);
+  return [x, z * Math.cos(e) - y * Math.sin(e), -(y * Math.cos(e) + z * Math.sin(e))];
+}
+
 /** What a chosen route does with the push (km/s) the ship carries. */
 export function outcome(push, dvDeparture, dvCapture) {
   if (push < dvDeparture) return "stranded";

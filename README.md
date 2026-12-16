@@ -46,7 +46,7 @@ pixi run explore-data  # once: solves about 124,000 routes to seven planets, und
 pixi run bridge        # then open http://localhost:8765/explore/
 ```
 
-Pick a launch site on a live Earth, pick a world, then choose among every direct route on a landscape of date, flight time and cost, and fly it. Short of fuel, you miss or never leave. Every route is a pykep Lambert solution drawn as its exact conic. Close to a planet the ship is drawn passing beside it, for the eye only; no number comes from that. Cloud photos come from NASA GIBS, launches from Launch Library 2 and weather from Open-Meteo, so those need a connection. Desktop first.
+Pick a launch site on a live Earth, pick a world, then choose among every direct route on a landscape of date, flight time and cost, and fly it. Short of fuel, you miss or never leave. Every route is a pykep Lambert solution drawn as its exact conic. Close to a planet the ship is drawn passing beside it, for the eye only; no number comes from that. Cloud photos come from NASA GIBS, launches from Launch Library 2 and weather from Open-Meteo, so those need a connection. Planet maps come from NASA (Mars, and the city lights) and [Solar System Scope](https://www.solarsystemscope.com/textures/) (the others, CC BY 4.0, via Wikimedia Commons; Neptune's colour is toned down here); without them the planets are painted. The ship is a generic probe, not a real one. Desktop first.
 
 ### The workspace and the crew
 
