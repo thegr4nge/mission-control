@@ -1,0 +1,338 @@
+{
+ "source": "Launch Library 2 (The Space Devs), retrieved 2026-12-15",
+ "sites": [
+  {
+   "id": 6,
+   "name": "Plesetsk",
+   "country": "Russia",
+   "lat": 62.9256,
+   "lon": 40.5778,
+   "launches": 1691,
+   "tz": "Europe/Moscow"
+  },
+  {
+   "id": 15,
+   "name": "Baikonur",
+   "country": "Kazakhstan",
+   "lat": 45.965,
+   "lon": 63.305,
+   "launches": 1566,
+   "tz": "Asia/Qyzylorda"
+  },
+  {
+   "id": 12,
+   "name": "Cape Canaveral",
+   "country": "United States",
+   "lat": 28.4889,
+   "lon": -80.5778,
+   "launches": 1135,
+   "tz": "America/New_York"
+  },
+  {
+   "id": 11,
+   "name": "Vandenberg",
+   "country": "United States",
+   "lat": 34.7513,
+   "lon": -120.5202,
+   "launches": 932,
+   "tz": "America/Los_Angeles"
+  },
+  {
+   "id": 13,
+   "name": "Kourou",
+   "country": "French Guiana",
+   "lat": 5.169,
+   "lon": -52.6903,
+   "launches": 337,
+   "tz": "America/Cayenne"
+  },
+  {
+   "id": 17,
+   "name": "Jiuquan",
+   "country": "China",
+   "lat": 40.9581,
+   "lon": 100.2911,
+   "launches": 306,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 27,
+   "name": "Kennedy Space Center",
+   "country": "United States",
+   "lat": 28.5242,
+   "lon": -80.6508,
+   "launches": 283,
+   "tz": "America/New_York"
+  },
+  {
+   "id": 16,
+   "name": "Xichang",
+   "country": "China",
+   "lat": 28.246,
+   "lon": 102.0266,
+   "launches": 244,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 19,
+   "name": "Taiyuan",
+   "country": "China",
+   "lat": 38.8491,
+   "lon": 111.608,
+   "launches": 167,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 14,
+   "name": "Sriharikota",
+   "country": "India",
+   "lat": 13.72,
+   "lon": 80.23,
+   "launches": 106,
+   "tz": "Asia/Kolkata"
+  },
+  {
+   "id": 26,
+   "name": "Tanegashima",
+   "country": "Japan",
+   "lat": 30.4,
+   "lon": 130.97,
+   "launches": 100,
+   "tz": "Asia/Tokyo"
+  },
+  {
+   "id": 10,
+   "name": "Mahia",
+   "country": "New Zealand",
+   "lat": -39.2608,
+   "lon": 177.8659,
+   "launches": 89,
+   "tz": "Pacific/Auckland"
+  },
+  {
+   "id": 21,
+   "name": "Wallops Island",
+   "country": "United States",
+   "lat": 37.9333,
+   "lon": -75.4678,
+   "launches": 87,
+   "tz": "America/New_York"
+  },
+  {
+   "id": 8,
+   "name": "Wenchang",
+   "country": "China",
+   "lat": 19.6145,
+   "lon": 110.9511,
+   "launches": 79,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 24,
+   "name": "Uchinoura",
+   "country": "Japan",
+   "lat": 31.2519,
+   "lon": 131.0819,
+   "launches": 43,
+   "tz": "Asia/Tokyo"
+  },
+  {
+   "id": 29,
+   "name": "Corn Ranch",
+   "country": "United States",
+   "lat": 31.4229,
+   "lon": -104.7572,
+   "launches": 38,
+   "tz": "America/Chicago"
+  },
+  {
+   "id": 185,
+   "name": "Haiyang",
+   "country": "China",
+   "lat": 36.6768,
+   "lon": 121.2351,
+   "launches": 30,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 143,
+   "name": "Starbase",
+   "country": "United States",
+   "lat": 25.997,
+   "lon": -97.157,
+   "launches": 24,
+   "tz": "America/Chicago"
+  },
+  {
+   "id": 18,
+   "name": "Vostochny",
+   "country": "Russia",
+   "lat": 51.8844,
+   "lon": 128.3339,
+   "launches": 22,
+   "tz": "Asia/Yakutsk"
+  },
+  {
+   "id": 2,
+   "name": "Semnan",
+   "country": "Iran",
+   "lat": 35.2346,
+   "lon": 53.9221,
+   "launches": 15,
+   "tz": "Asia/Tehran"
+  },
+  {
+   "id": 4,
+   "name": "Palmachim",
+   "country": "Israel",
+   "lat": 31.8978,
+   "lon": 34.6906,
+   "launches": 13,
+   "tz": "Asia/Jerusalem"
+  },
+  {
+   "id": 25,
+   "name": "Kodiak",
+   "country": "United States",
+   "lat": 57.4353,
+   "lon": -152.34,
+   "launches": 9,
+   "tz": "America/Anchorage"
+  },
+  {
+   "id": 9,
+   "name": "Naro",
+   "country": "South Korea",
+   "lat": 34.4319,
+   "lon": 127.535,
+   "launches": 9,
+   "tz": "Asia/Seoul"
+  },
+  {
+   "id": 32,
+   "name": "Hokkaido",
+   "country": "Japan",
+   "lat": 42.5,
+   "lon": 143.4414,
+   "launches": 7,
+   "tz": "Asia/Tokyo"
+  },
+  {
+   "id": 7,
+   "name": "Sohae",
+   "country": "North Korea",
+   "lat": 39.66,
+   "lon": 124.705,
+   "launches": 7,
+   "tz": "Asia/Pyongyang"
+  },
+  {
+   "id": 152,
+   "name": "Woomera",
+   "country": "Australia",
+   "lat": -30.9553,
+   "lon": 136.5322,
+   "launches": 6,
+   "tz": "Australia/Adelaide"
+  },
+  {
+   "id": 31,
+   "name": "Spaceport America",
+   "country": "United States",
+   "lat": 32.9903,
+   "lon": -106.9697,
+   "launches": 4,
+   "tz": "America/Denver"
+  },
+  {
+   "id": 150,
+   "name": "Alcântara",
+   "country": "Brazil",
+   "lat": -2.3394,
+   "lon": -44.4175,
+   "launches": 4,
+   "tz": "America/Fortaleza"
+  },
+  {
+   "id": 166,
+   "name": "Kii",
+   "country": "Japan",
+   "lat": 33.5443,
+   "lon": 135.8895,
+   "launches": 3,
+   "tz": "Asia/Tokyo"
+  },
+  {
+   "id": 161,
+   "name": "Andøya",
+   "country": "Norway",
+   "lat": 69.2942,
+   "lon": 16.0208,
+   "launches": 2,
+   "tz": "Europe/Oslo"
+  },
+  {
+   "id": 181,
+   "name": "Bowen",
+   "country": "Australia",
+   "lat": -19.9582,
+   "lon": 148.113,
+   "launches": 1,
+   "tz": "Australia/Brisbane"
+  },
+  {
+   "id": 156,
+   "name": "Whalers Way",
+   "country": "Australia",
+   "lat": -34.91,
+   "lon": 135.65,
+   "launches": 1,
+   "tz": "Australia/Adelaide"
+  },
+  {
+   "id": 187,
+   "name": "Kulasekarapattinam",
+   "country": "India",
+   "lat": 8.3654,
+   "lon": 78.0161,
+   "launches": 0,
+   "tz": "Asia/Kolkata"
+  },
+  {
+   "id": 159,
+   "name": "Sutherland",
+   "country": "United Kingdom",
+   "lat": 58.5107,
+   "lon": -4.5121,
+   "launches": 0,
+   "tz": "Europe/London"
+  },
+  {
+   "id": 157,
+   "name": "SaxaVord",
+   "country": "United Kingdom",
+   "lat": 60.8184,
+   "lon": -0.7692,
+   "launches": 0,
+   "tz": "Europe/London"
+  },
+  {
+   "id": 178,
+   "name": "Esrange",
+   "country": "Sweden",
+   "lat": 67.8939,
+   "lon": 21.1069,
+   "launches": 0,
+   "tz": "Europe/Stockholm"
+  },
+  {
+   "id": 186,
+   "name": "Etlaq",
+   "country": "Oman",
+   "lat": 18.7862,
+   "lon": 56.822,
+   "launches": 0,
+   "tz": "Asia/Muscat"
+  }
+ ]
+}

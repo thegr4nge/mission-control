@@ -39,6 +39,18 @@ node --test "web/tests/*.test.mjs"   # the 3D view's pure helpers (Node 22+)
 
 ## Use it
 
+### The explorer
+
+```
+pixi run explore-data  # once: solves about 124,000 routes to seven planets, under a minute
+pixi run bridge        # then open http://localhost:8765/explore/
+```
+
+Pick a launch site on a live Earth, pick a world, then choose among every direct route on a landscape of date, flight time and cost, and fly it. Short of fuel, you miss or never leave. Every route is a pykep Lambert solution drawn as its exact conic. Close to a planet the ship is drawn passing beside it, for the eye only; no number comes from that. Cloud photos come from NASA GIBS, launches from Launch Library 2 and weather from Open-Meteo, so those need a connection. Desktop first.
+
+### The workspace and the crew
+
+
 **Watch missions in 3D.** Start the bridge, then open http://127.0.0.1:8765/. An empty page offers sample studies to run; each study streams into the page as it runs and ends with a recommendation card. Markers show launch, flybys, deep-space burns and arrival, with matching ticks on the timeline. Click any porkchop cell to solve and draw that transfer.
 
 ```

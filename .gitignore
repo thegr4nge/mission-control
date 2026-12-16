@@ -26,3 +26,6 @@ CLAUDE.md
 
 # demo video is rebuilt by scripts/make_demo_video.py and hosted on the progress page
 docs/media/*.mp4
+
+# explorer data, rebuilt by `pixi run explore-data`
+web/explore/data/

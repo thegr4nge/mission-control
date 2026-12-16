@@ -129,7 +129,7 @@ class Bridge:
             if target.parent != STUDY_OUT or target.suffix != ".pdf" or not target.is_file():
                 return _response(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
             return _response(HTTPStatus.OK, target.read_bytes(), "application/pdf")
-        rel = "index.html" if path in ("", "/") else path.lstrip("/")
+        rel = path.lstrip("/") + ("index.html" if path.endswith("/") or not path else "")
         target = (WEB_ROOT / rel).resolve()
         if WEB_ROOT not in target.parents and target != WEB_ROOT or not target.is_file():
             return _response(HTTPStatus.NOT_FOUND, b"not found", "text/plain")

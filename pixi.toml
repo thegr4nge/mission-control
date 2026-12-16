@@ -13,6 +13,7 @@ eval = "python -m evals.run_eval"
 bridge = "python -m bridge.server"
 crew = "python -m agents.crew"
 study = "python -m reports.study"
+explore-data = "python -m physics.explore_data"
 
 [dependencies]
 python = "3.12.*"
