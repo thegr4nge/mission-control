@@ -287,3 +287,22 @@ def test_readme_lists_every_verification_check():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     for check, _, _ in VERIFICATION:
         assert f"| {check}" in readme, check
+
+
+def test_constants_match_pykep():
+    import pykep as pk
+
+    from physics import bodies
+    assert (bodies.MU_SUN, bodies.G0, bodies.AU_M) == (pk.MU_SUN, pk.G0, pk.AU)
+
+
+def test_server_import_does_not_load_pykep():
+    """pykep takes seconds to import; loading it before the MCP handshake can exceed a client's timeout."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    code = ("import sys, mcp_server.server; "
+            "print([m for m in ('heyoka', 'pykep.core', 'matplotlib', 'scipy') if m in sys.modules])")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120,
+                       cwd=Path(__file__).resolve().parents[1])
+    assert r.stdout.strip() == "[]", r.stdout + r.stderr

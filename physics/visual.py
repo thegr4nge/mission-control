@@ -10,9 +10,9 @@ from __future__ import annotations
 import numpy as np
 import pykep as pk
 
-from physics.bodies import EPHEMERIS_RANGE, MU_SUN, PERIOD_DAYS, PLANETS, check_planet, planet
+from physics.bodies import AU_M, EPHEMERIS_RANGE, MU_SUN, PERIOD_DAYS, PLANETS, check_planet, planet
 
-AU_M = pk.AU
+
 
 
 
