@@ -29,6 +29,8 @@ function facts(id, rows) {
 const m = { site: null, planet: null, k: -1, push: 6.5, dep: null, tof: null };   // the mission
 let act = "", field = null, swarm = null, token = 0, grow = 1, flight = null;
 const fields = {};
+let dateMove = null, deaf = 0;                                    // the calendar easing to a new day; no clicks until
+const easeDate = (to, secs) => { dateMove = { from: rig.mjd, to, t: 0, secs: S.still ? 0.01 : secs }; };
 
 // ---------------------------------------------------------------- start
 let system, positions, siteList;
@@ -64,7 +66,7 @@ const VIEWS = {
     return { focus: () => { const d = groundDir(lat, lon); return earthAt().map((x, i) => x + d[i] * ER); }, az: a.az, el: a.el, dist: 0.5 * ER, ox: wide() ? 0.17 : 0, oy: wide() ? -0.08 : 0.16 };
   },
   system: (p = "mars") => ({ focus: SUN, az: rig.az + 0.35, el: 0.62, dist: Math.max(radiusOf(p) * 3.5, 4.4), ox: 0, oy: 0.1 }),
-  field: () => ({ focus: SUN, az: rig.az + 0.2, el: 0.86, dist: Math.max(radiusOf(m.planet), 1) * (wide() ? 5.1 : 7.5), ox: wide() ? -0.16 : 0, oy: wide() ? 0.235 : 0.3 }),
+  field: () => ({ focus: SUN, az: rig.az + 0.2, el: 0.86, dist: Math.max(radiusOf(m.planet), 1) * (wide() ? 5.6 : 7.5), ox: wide() ? -0.16 : 0, oy: wide() ? 0.262 : 0.3 }),
 };
 const LIMITS = { earth: [1.3 * ER, 9 * ER], site: [0.2 * ER, 3 * ER], system: [0.8, 110], field: [0.8, 160], flight: [1e-10, 200], end: [1e-10, 200] };
 
@@ -78,6 +80,7 @@ function show(name) {
   all("#rail button").forEach((b, i) => { b.classList.toggle("now", i === step); b.classList.toggle("set", i < step); b.disabled = i === 1 ? !m.site : i === 2 ? !m.planet : false; });
   text("r-from", m.site ? m.site.name : "Earth"); text("r-to", m.planet ? cap(m.planet) : "Not chosen");
   text("r-route", m.k >= 0 && m.planet ? `${day(m.dep)}, ${years(m.tof)}` : "Not chosen");
+  if (body.classList.contains("ready")) ({ earth: $("h-earth"), site: $("site-name"), system: $("h-system"), field: $("field-title"), flight: $("act-flight"), end: $("end-title") })[name].focus({ preventScroll: true });
   T.state.want = name === "field" ? 1 : 0;
   rig.idle = name === "earth" ? 0.012 : name === "system" || name === "field" ? 0.006 : 0;
   const mine = ["field", "flight", "end"].includes(name);
@@ -85,16 +88,16 @@ function show(name) {
 }
 
 async function enter(name, secs) {
-  const mine = ++token; flight = null; S.craft.visible = false; body.classList.remove("counting"); text("count", "");
+  const mine = ++token; flight = null; hurry = null; dateMove = null; deaf = performance.now() + 650; pins.hot = -1; S.craft.visible = false; body.classList.remove("counting"); text("count", "");
   if (name === "site" && !m.site) name = "earth";
   if (name === "field" && !m.planet) name = "system";
   const home = name === "earth" || name === "site";
   if (name !== "field") { S.setSwarm(null); S.setRoute(null); }
-  if (home) rig.mjd = mjdNow();
-  secs ??= (rig.ld < -2) === home ? 2.6 : 4.6;
+  if (home) rig.mjd = mjdNow(); else if (name === "system") easeDate(mjdNow(), 1.4);
+  secs ??= (rig.ld < -2) === home ? 3.2 : 4.4; body.style.setProperty("--lead", `${S.still ? 0 : Math.round(secs * 330)}ms`);
   show(name); pins.want = name === "earth" ? 1 : name === "site" ? 1 : 0; sound.sweep(secs, !home); remember();
   if (name === "site") fillSite();
-  if (name === "system") text("system-line", `Every planet is where it is today, ${day(rig.mjd)}.`);
+  if (name === "system") text("system-line", `Every planet is where it is today, ${day(mjdNow())}.`);
   if (name === "field") { await openField(mine); if (mine !== token) return false; }
   return S.go(VIEWS[name](), secs);
 }
@@ -115,7 +118,7 @@ function drawPins(dt) {
   if (pinCanvas.width !== pw || pinCanvas.height !== ph) { pinCanvas.width = pw; pinCanvas.height = ph; }
   pins.on = mix(pins.on, pins.want, 1 - Math.exp(-dt * 3));
   pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, w, h); pen.globalCompositeOperation = "lighter";
-  sites.forEach((s, i) => { s.xy = null; pins.els[i].classList.remove("on"); });
+  sites.forEach((s, i) => { s.xy = null; pins.els[i].classList.remove("on", "hot"); });
   if (pins.on < 0.01) return;
   const c = earthAt(), view = [0, 1, 2].map((i) => (rig.cam[i] - c[i]) * AU_ER), d = Math.hypot(...view);
   for (const s of act === "site" && m.site ? [m.site] : sites) {
@@ -153,11 +156,13 @@ for (const s of sites) {
   b.onpointerleave = b.onblur = () => { clearTimeout(wait); pins.hot = -1; };
   li.append(b); $("sites").append(li);
 }
+$("more").textContent = `All ${sites.length} sites`;
+$("more").onclick = () => { const on = $("sites").classList.toggle("all"); text("more", on ? "Fewer sites" : `All ${sites.length} sites`); $("more").setAttribute("aria-expanded", String(on)); if (!on) $("sites").scrollTop = 0; };
 function pickSite(s) { m.site = s; pins.hot = -1; enter("site"); }
 
 function fillSite() {
   const s = m.site, mine = token, dir = (v, a, b) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? a : b}`;
-  text("site-name", s.name); text("site-where", s.country || "Your own pad");
+  text("site-name", s.name); text("site-where", s.country || (S.earth.isSea(s.lat, s.lon) ? "Your own sea platform" : "Your own pad"));
   const rows = { weather: ["On the pad now", "Asking the weather service"], next: s.id ? ["Next real launch", "Checking the schedule"] : null };
   const put = () => {
     if (mine !== token) return;
@@ -222,7 +227,9 @@ function drawMeet() {
 const shipTag = label("Your ship");
 function drawShip() {
   const p = act === "flight" && flight?.run && rig.dist > 6e-8 && S.project(flight.at()); shipTag.classList.toggle("on", !!p); shipTag.classList.toggle("hot", !!p);
-  if (p) shipTag.style.transform = `translate(${p[0] + 34}px, ${p[1] - 10}px)`;
+  if (!p) return;
+  const near = worlds.concat("earth").map((n) => tags[n]?.xy).find((q) => q && Math.abs(q[0] - p[0]) < 90 && Math.abs(q[1] - p[1]) < 20);   // step clear of a planet's name
+  shipTag.style.transform = `translate(${p[0] + 34}px, ${p[1] - 10 + (near ? 22 - (p[1] - near[1]) : 0)}px)`;
 }
 const worldAt = (x, y) => worlds.find((n) => tags[n].xy && Math.hypot(tags[n].xy[0] - x, tags[n].xy[1] - y) < 24) || "";
 
@@ -249,13 +256,17 @@ async function openField(mine) {
   if (m.k < 0 && m.dep != null) {                                // from a link: the nearest computed route
     const i = Math.round((m.dep - meta.departure_start_mjd2000) / meta.departure_step_days), j = Math.round((m.tof - meta.tof_start_days) / meta.tof_step_days);
     m.k = clamp(i, 0, meta.departures - 1) * meta.tofs + clamp(j, 0, meta.tofs - 1);
-  } else if (m.k < 0) m.push = Math.ceil(total[best] * 11.5) / 10;
+    asked = Math.abs(depOf(m.k) - m.dep) > meta.departure_step_days || Math.abs(tofOf(m.k) - m.tof) > meta.tof_step_days ? `${day(m.dep)}, ${years(m.tof)}` : null;
+  } else if (m.k < 0) asked = null, m.push = Math.ceil(total[best] * 11.5) / 10;
   setPush(m.push); choose(m.k < 0 ? best : m.k, true);
 }
-function choose(k, quiet) {
+let picked = -1, asked = null;                                    // the route that flies; the date a link wanted but we don't have
+/** Show a route. peek: only a preview, so the chosen one comes back when the pointer leaves. */
+function choose(k, quiet, peek) {
   if (!(k >= 0) || !field) return;
+  if (!peek) { picked = k; if (!quiet) asked = null; }
   const { meta, total, best } = field, was = m.k, c = conicOf(k), ratio = total[k] / total[best], g = (a) => field.get(k, a);
-  Object.assign(m, { k, dep: depOf(k), tof: tofOf(k) }); meet.at = draw(conicAt(c, c.s1)); meet.el.lastChild.textContent = `${cap(m.planet)} when you arrive, ${month(m.dep + m.tof)}`; rig.mjd = m.dep; T.mark(k); S.setRoute(c);
+  Object.assign(m, { k, dep: depOf(k), tof: tofOf(k) }); meet.at = draw(conicAt(c, c.s1)); meet.el.lastChild.textContent = `${cap(m.planet)} when you arrive, ${month(m.dep + m.tof)}`; easeDate(m.dep, quiet ? 1.6 : 0.3); T.mark(k, picked); S.setRoute(c);
   swarm.uniforms.focus.value.set(Math.floor(k / meta.tofs) / (meta.departures - 1), (k % meta.tofs) / (meta.tofs - 1));
   text("why", explain({ ratio, angleDeg: swept(c), tof: m.tof, bestTof: tofOf(best), planet: cap(m.planet), closest: closestToSun(c) }));
   facts("facts", [["Leave", day(m.dep)], ["Arrive", day(m.dep + m.tof)], ["Flight", years(m.tof)], ["Push needed", kms(total[k])],
@@ -263,10 +274,12 @@ function choose(k, quiet) {
     ["Leaving burn", kms(g("dv_departure_km_s")), 1], ["Braking burn", kms(g("dv_capture_km_s")), 1], ["Launch energy C3", `${sf4(g("c3_km2_s2"))} km²/s²`, 1],
     ["Arrival v∞", kms(g("vinf_arrival_km_s")), 1], ["Departure declination", `${g("dla_deg").toFixed(1)}°`, 1],
     m.site && ["Parking orbit tilt", `${orbitTilt(m.site.lat, g("dla_deg")).toFixed(1)}° or more`, 1],
-    ["Arrival orbit", meta.capture_apoapsis_km ? `${meta.capture_periapsis_km.toLocaleString("en")} by ${(meta.capture_apoapsis_km / 1e6)} million km` : `${meta.capture_periapsis_km.toLocaleString("en")} km circle`, 1]]);
+    ["Arrival orbit", meta.capture_apoapsis_km ? `${meta.capture_periapsis_km.toLocaleString("en")} km by ${(meta.capture_apoapsis_km / 1e6)} million km` : `${meta.capture_periapsis_km.toLocaleString("en")} km circle`, 1]]);
+  text("state", k !== picked ? "Preview. Click to choose it." : asked ? `The link asked for ${asked}, which isn't computed. This is the nearest route.` : "Your route");
+  $("state").classList.toggle("peek", k !== picked);
   fate(); text("r-route", `${day(m.dep)}, ${years(m.tof)}`);
   if (!quiet && was !== k) sound.tick(Math.log(ratio) / 1.8);
-  clearTimeout(choose.t); choose.t = setTimeout(remember, 250);
+  clearTimeout(choose.t); if (!peek) choose.t = setTimeout(remember, 250);
 }
 function setPush(v) {
   const r = $("push"); r.value = clamp(v, +r.min, +r.max); m.push = +r.value;
@@ -281,11 +294,12 @@ function fate() {
 $("push").oninput = (e) => { setPush(+e.target.value); clearTimeout(choose.t); choose.t = setTimeout(remember, 250); };
 $("cheapest").onclick = () => choose(field.best); $("fly").onclick = () => launch();
 
-const land = $("land"); let held = false, looking = false;
+const land = $("land"); let looking = false;
 const landPick = (e) => { const r = land.getBoundingClientRect(); return T.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
-land.onpointerenter = () => { held = false; looking = true; }; land.onpointerleave = () => { looking = false; };
-land.onpointerdown = (e) => { const k = landPick(e); if (k < 0) return; held = !held; choose(k); };
-land.onpointermove = (e) => { if (held && !e.buttons) return; const k = landPick(e); if (k >= 0 && k !== m.k) choose(k); };
+const letGo = () => { looking = false; if (act === "field" && m.k !== picked) choose(picked, true); };
+land.onpointerleave = land.onpointercancel = letGo;
+land.onpointerdown = (e) => { const k = landPick(e); if (k >= 0 && act === "field" && performance.now() > deaf) { choose(k); sound.tick(0.6); } };
+land.onpointermove = (e) => { if (act !== "field") return; const k = landPick(e); if (k < 0) { letGo(); return; } looking = true; if (k !== m.k) choose(k, false, !e.buttons); };
 land.onkeydown = (e) => {
   const s = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] }[e.key]; if (!d || !field) return;
   const { departures: n, tofs: t } = field.meta; e.preventDefault();
@@ -293,43 +307,54 @@ land.onkeydown = (e) => {
 };
 function placeAxes() {
   const r = land.getBoundingClientRect();
-  for (const [id, u, v, dx, dy] of [["ax-dep", 0.0, 1, 0, 12], ["ax-dep2", 1, 1, -62, 12], ["ax-tof", 1, 0.02, 30, -8], ["ax-tof2", 1, 0.94, 14, -8]]) {
-    const [x, y] = T.place(u, v); $(id).style.transform = `translate(${x * r.width + dx}px, ${y * r.height + dy}px)`;
+  for (const [id, u, v, dx, dy, top] of [["ax-dep", 0.0, 1, 0, 12], ["ax-dep2", 1, 1, -62, 12], ["ax-tof", 1, 0.02, 30, -8], ["ax-tof2", 1, 0.94, 14, -8], ["ax-push", 0, 0.0, -34, -26, 1]]) {
+    const [x, y] = T.place(u, v, top); $(id).style.transform = `translate(${x * r.width + dx}px, ${y * r.height + dy}px)`;
   }
 }
 
 // ---------------------------------------------------------------- the flight
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000 * (S.still ? 0.2 : 1)));
+let hurry = null;                                                 // set during the countdown: call it to cut to the flight
+const beat = (s) => { if (!hurry) return Promise.resolve(); let t; return Promise.race([wait(s), new Promise((r) => { t = r; hurry.wake = r; })]); };
 const CLOSE = 6.2 * S.UNIT * ER, PAST = 1.9;                     // camera distance from the craft; how far a miss is followed
 
 async function launch() {
   const mine = ++token, k = conicOf(m.k), o = result(), site = m.site || sites[0], home = m.dep, up = groundDir(site.lat, site.lon, home), a = S.anglesOf(up);
-  S.setSwarm(null); show("flight"); body.classList.add("counting"); text("phase", ""); text("day", ""); pins.want = 0; rig.mjd = home; remember(); sound.sweep(4);
-  await S.go({ ...(m.site ? VIEWS.site() : { focus: earthAt, az: a.az, el: a.el, dist: 1.6 * ER }), ox: 0, oy: -0.06 }, 4.4); if (mine !== token) return;
-  for (const n of ["3", "2", "1"]) { text("count", n); $("count").classList.toggle("b"); sound.tick(0.9); await wait(0.9); if (mine !== token) return; }
+  S.setSwarm(null); show("flight"); body.classList.add("counting"); deaf = performance.now() + 650; dateMove = null; hurry = () => { const h = hurry; hurry = null; if (rig.move) rig.move.secs = Math.min(rig.move.secs, 0.7); text("count", ""); h.wake?.(); };
+  text("pause", "Pause"); $("time").value = 0; $("time").style.setProperty("--fill", "0%"); body.classList.toggle("failing", o === "stranded"); text("phase", ""); text("day", ""); pins.want = 0; rig.mjd = home; remember(); sound.sweep(4);
+  const dive = S.go({ ...(m.site ? VIEWS.site() : { focus: earthAt, az: a.az, el: a.el, dist: 1.6 * ER }), ox: 0, oy: -0.06 }, 3.4);
+  await beat(1.3); if (mine !== token) return;                    // the count runs over the end of the dive
+  for (const n of ["3", "2", "1"]) { if (!hurry) break; text("count", n); $("count").classList.toggle("b"); sound.tick(0.9); await beat(0.75); if (mine !== token) return; }
+  if (hurry) await dive; if (mine !== token) return;
   text("count", "");
 
   // The ship starts in low orbit above the pad, and passes beside the far planet rather than through it.
-  const F = flight = { f: 0, u: 0, k, o, dep: home, tof: m.tof, secs: 34, playing: true, scrub: false, burn: 0, run: false };
-  const R = S.globes[m.planet].radius, end = draw(conicAt(k, k.s1)), sunward = end.map((x) => -x / Math.hypot(...end)), side = [sunward[2], 0.35, -sunward[0]], sl = Math.hypot(...side);
+  const F = flight = { f: 0, u: 0, k, o, dep: home, tof: m.tof, secs: 32, playing: true, scrub: false, burn: 0, run: false };
+  const R = S.globes[m.planet].radius, low = R * (o === "flyby" ? 3.4 : 1.6), end = draw(conicAt(k, k.s1)), sunward = end.map((x) => -x / Math.hypot(...end)), side = [sunward[2], 0.35, -sunward[0]], sl = Math.hypot(...side);
   const beside = sunward.map((x, i) => x * 0.72 + side[i] / sl * 0.7), onPath = (f) => draw(conicAt(k, conicParam(k, f)));
   F.at = () => {
     const t = F.dep + F.f * F.tof, home0 = F.f < 0.5, c = S.at(home0 ? "earth" : m.planet, t), d = onPath(F.f).map((x, i) => (x - c[i]) * AU_ER);
-    return swing(d, home0 ? up : beside, home0 ? 1.07 : R * 1.6).map((x, i) => c[i] + x * ER);
+    return swing(d, home0 ? up : beside, home0 ? 1.07 : low).map((x, i) => c[i] + x * ER);
   };
+  F.near = Math.min(R * 13 * 6378.137 / (field.get(m.k, "vinf_arrival_km_s") * 86400 * m.tof), 0.01);   // share of the trip spent within 13 radii: the flyby is shown at this pace
   F.heading = () => { const p = onPath(F.f + 1e-4), q = onPath(F.f), d = p.map((x, i) => x - q[i]), l = Math.hypot(...d); return d.map((x) => x / l); };
   S.craft.userData.at = F.at; S.craft.visible = true; S.setRoute(o === "stranded" ? null : k, o === "flyby" ? PAST : 1);
-  await S.go({ focus: F.at, az: a.az + 0.5, el: clamp(a.el + 0.25, -1.1, 1.1), dist: CLOSE, ox: 0.12, oy: 0.03 }, 4.8); if (mine !== token) return;
-  body.classList.remove("counting"); F.burn = 1; sound.burn(o === "stranded" ? 3 : 5);
+  // Look along the horizon toward the daylight, so the ship hangs over the curve of the Earth.
+  const p0 = S.at("earth", home), s0 = p0.map((x) => -x / Math.hypot(...p0)), dot = s0[0] * up[0] + s0[1] * up[1] + s0[2] * up[2], flat = s0.map((x, i) => x - up[i] * dot), fl = Math.hypot(...flat) || 1;
+  const f0 = flat.map((x) => x / fl), across = [up[1] * f0[2] - up[2] * f0[1], up[2] * f0[0] - up[0] * f0[2], up[0] * f0[1] - up[1] * f0[0]];
+  const low0 = S.anglesOf(up.map((x, i) => x * 0.2 - f0[i] * 0.2 + across[i] * 0.96));   // the Sun off to one side, so the hull is lit
+  await S.go({ focus: F.at, az: low0.az, el: clamp(low0.el, -1.3, 1.3), dist: CLOSE, ox: 0.12, oy: 0.03 }, hurry ? 2.9 : 1); if (mine !== token) return;
+  hurry = null; body.classList.remove("counting"); F.burn = 1; sound.burn(o === "stranded" ? 3 : 5);
   if (o !== "stranded") { F.run = true; return; }
   text("phase", "Engine burning"); await wait(3.4); if (mine === token) finish();
 }
 /** Flight time as a share of the trip: slow at each end, where there is something to see. */
-function pace(u, o) {
+function pace(u, o, near = 0.002) {
   if (u < 0.17) return 0.004 * (u / 0.17) ** 3;
-  if (u < 0.8) { const t = (u - 0.17) / 0.63; return mix(0.004, 0.988, t * t * (3 - 2 * t) * 0.6 + t * 0.4); }
+  const brink = o === "orbit" ? 0.988 : 1 - near;
+  if (u < 0.8) { const t = (u - 0.17) / 0.63; return mix(0.004, brink, t * t * (3 - 2 * t) * 0.6 + t * 0.4); }
   if (o === "orbit") return mix(0.988, 1, 1 - (1 - (u - 0.8) / 0.2) ** 2);
-  return u < 0.9 ? mix(0.988, 1, (u - 0.8) / 0.1) : mix(1, PAST, ((u - 0.9) / 0.1) ** 1.6);
+  return u < 0.955 ? mix(1 - near, 1 + near, (u - 0.8) / 0.155) : mix(1 + near, PAST, ((u - 0.955) / 0.045) ** 1.6);
 }
 function orient(F) {
   const v = F.heading(), s = F.o === "orbit" && F.u > 0.93 ? -1 : 1, c = S.craft, up = c.position.clone().set(0, 1, 0), to = c.position.clone().set(v[0] * s, v[1] * s, v[2] * s);
@@ -340,15 +365,15 @@ function stepFlight(dt) {
   const glow = S.flame.material.uniforms.on; glow.value = mix(glow.value, F.burn, 1 - Math.exp(-dt * 5)); orient(F);
   if (!F.run) return;
   if (F.playing && !F.scrub) F.u = Math.min(F.u + dt / F.secs * (S.still ? 4 : 1), 1);
-  F.f = pace(F.u, F.o); rig.mjd = F.dep + F.f * F.tof;
+  F.f = pace(F.u, F.o, F.near); rig.mjd = F.dep + F.f * F.tof;
   const burn = F.u < 0.05 || (F.o === "orbit" && F.u > 0.955) ? 1 : 0; if (burn && !F.burn) sound.burn(4); F.burn = burn;
   if (!rig.move) {                                                // pull back to the whole path mid-trip, close in at each end
-    const back = F.o === "orbit" ? smooth(0.74, 0.93, F.u) : smooth(0.7, 0.85, F.u) * (1 - smooth(0.89, 0.985, F.u)), far = smooth(0.03, 0.3, F.u) * (1 - back);
+    const back = F.o === "orbit" ? smooth(0.74, 0.93, F.u) : smooth(0.7, 0.8, F.u) * (1 - smooth(0.955, 1, F.u)), far = smooth(0.035, 0.19, F.u) * (1 - back);
     const want = mix(Math.log10(CLOSE), Math.log10(Math.max(radiusOf(m.planet), 1) * 2.3), far);
     rig.focus = F.at; rig.ld = F.hand ?? mix(rig.ld, want, 1 - Math.exp(-dt * 7));
     if (!rig.dragging) {
-      rig.az += dt * 0.035; rig.el = mix(rig.el, mix(0.22, 0.75, far), dt * 0.8);
-      const leaving = 1 - smooth(0.1, 0.2, F.u), hold = Math.max(back, leaving * 0.4);
+      rig.az += dt * 0.035; rig.el = mix(rig.el, mix(0.22, 0.75, far), dt * 0.8 * smooth(0.04, 0.1, F.u));
+      const leaving = smooth(0.04, 0.08, F.u) * (1 - smooth(0.1, 0.2, F.u)), hold = Math.max(back, leaving * 0.4);
       if (hold > 0.05) {                                          // stay on the side where the planet hangs behind the ship
         const g = S.at(leaving > 0 ? "earth" : m.planet, rig.mjd), v = S.anglesOf(F.at().map((x, i) => x - g[i])); let d = v.az + 0.3 - rig.az; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
         rig.az += d * Math.min(hold * 5 * dt, 1); rig.el = mix(rig.el, v.el + 0.08, Math.min(hold * 4 * dt, 1));
@@ -376,11 +401,11 @@ function finish() {
     text("end-title", "You never left."); text("end-line", `This path needs ${kms(g("dv_departure_km_s"))} just to set off. The tank ran dry first, and the ship never joined it.`);
     S.go({ focus: earthAt, dist: 3.2 * ER, ox, oy: 0 }, 4.5);
   }
-  facts("end-facts", [["Push carried", `${m.push.toFixed(1)} km/s`], ["Push needed", kms(total)], o === "orbit" ? ["Left in the tank", kms(m.push - total)] : ["Short by", kms(total - m.push)],
+  facts("end-facts", [["Push carried", `${m.push.toFixed(1)} km/s`], [o === "stranded" ? "Needed to set off" : "Push needed", kms(o === "stranded" ? g("dv_departure_km_s") : total)], o === "orbit" ? ["Left in the tank", kms(m.push - total)] : ["Short by", kms((o === "stranded" ? g("dv_departure_km_s") : total) - m.push)],
     o !== "stranded" && ["Arrival", day(m.dep + m.tof)], ["Leaving burn", kms(g("dv_departure_km_s")), 1], ["Braking burn", kms(g("dv_capture_km_s")), 1]]);
 }
 $("pause").onclick = () => { if (flight) { flight.playing = !flight.playing; text("pause", flight.playing ? "Pause" : "Play"); } };
-$("skip").onclick = () => { const F = flight; if (!F?.run) return; F.u = 1; F.f = pace(1, F.o); rig.mjd = F.dep + F.f * F.tof; S.setFlown(F.f); finish(); };
+$("skip").onclick = () => { const F = flight; if (!F) return; if (!F.run) { if (F.o === "stranded") { ++token; finish(); } return; } F.u = 1; F.f = pace(1, F.o, F.near); rig.mjd = F.dep + F.f * F.tof; S.setFlown(F.f); finish(); };
 $("time").oninput = (e) => { if (flight?.run) { flight.scrub = true; flight.u = Math.min(e.target.value / 1000, 0.999); } };
 $("time").onchange = () => { if (flight) flight.scrub = false; };
 $("again").onclick = () => enter("field");
@@ -389,14 +414,13 @@ $("again").onclick = () => enter("field");
 let drag = null;
 canvas.onpointerdown = (e) => {
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() };
-  canvas.setPointerCapture(e.pointerId); canvas.classList.add("drag"); rig.vaz = rig.vel = 0; rig.dragging = true;
-  const mv = rig.move; if (mv && mv.t > 0.5 && ["earth", "system", "field", "end"].includes(act)) { rig.focus = mv.b.focus; rig.move = null; mv.done(false); }
+  canvas.setPointerCapture(e.pointerId); canvas.classList.add("drag"); rig.vaz = rig.vel = 0; rig.dragging = true; if (performance.now() > deaf) hurry?.();
 };
 canvas.onpointermove = (e) => {
   const x = e.clientX, y = e.clientY;
   if (drag) {
     const now = performance.now(), dt = Math.max((now - drag.t) / 1000, 0.004), k = 0.0044 * (act === "earth" || act === "site" ? clamp(rig.dist * AU_ER - 1, 0.15, 3) * 0.55 : 1), dx = x - drag.x, dy = y - drag.y;
-    if (!rig.move) { rig.az -= dx * k; rig.el = clamp(rig.el + dy * k, -1.35, 1.35); rig.vaz = mix(rig.vaz, -dx * k / dt, 0.4); rig.vel = mix(rig.vel, dy * k / dt, 0.4); }
+    if (rig.move) for (const v of [rig.move.a, rig.move.b]) { v.az -= dx * k; v.el = clamp(v.el + dy * k, -1.35, 1.35); } else { rig.az -= dx * k; rig.el = clamp(rig.el + dy * k, -1.35, 1.35); rig.vaz = mix(rig.vaz, -dx * k / dt, 0.4); rig.vel = mix(rig.vel, dy * k / dt, 0.4); }
     Object.assign(drag, { x, y, t: now }); return;
   }
   let hot = false;
@@ -406,11 +430,16 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = (e) => {
   const d = drag, x = e.clientX, y = e.clientY; drag = null; rig.dragging = false; canvas.classList.remove("drag"); if (!d) return;
   if (performance.now() - d.t > 90) rig.vaz = rig.vel = 0;
-  if (Math.hypot(x - d.sx, y - d.sy) > 5) return;
+  if (Math.hypot(x - d.sx, y - d.sy) > 5 || performance.now() < deaf) return;
   if (act === "earth") { const h = nearestPin(x, y); if (h >= 0) { pickSite(sites[h]); return; } const g = groundAt(x, y); if (g) pickSite({ name: "Your pad", lat: g[0], lon: g[1] }); }
   else if (act === "system") { const w = worldAt(x, y); if (w) pickWorld(w); }
 };
 canvas.onpointercancel = () => { drag = null; rig.dragging = false; canvas.classList.remove("drag"); };
+canvas.onpointerleave = () => { if (!drag) { pins.hot = -1; hoverWorld(""); } };
+// The second half of a double click lands on the next screen; it must not choose anything there.
+addEventListener("click", (e) => { if (e.detail > 0 && performance.now() < deaf) { e.stopPropagation(); e.preventDefault(); } }, true);
+addEventListener("keydown", (e) => { if (hurry && ["Enter", " ", "Escape"].includes(e.key) && performance.now() > deaf) { e.preventDefault(); hurry(); } });
+addEventListener("hashchange", () => location.reload());          // a mission link pasted into an open tab
 addEventListener("wheel", (e) => {
   if (e.target !== canvas || rig.move) return;
   const [lo, hi] = LIMITS[act] || LIMITS.system, ld = clamp((rig.wantLd ?? rig.ld) + clamp(e.deltaY, -120, 120) * 0.0011, Math.log10(lo), Math.log10(hi));
@@ -435,6 +464,7 @@ function frame(now) {
     if (stats.ms > 120) slow = 0;                                   // the browser is throttling this tab, so the reading means nothing
     const q = slow >= 2 ? Math.max(0.6, quality - 0.13) : slow <= -3 ? Math.min(1, quality + 0.13) : quality; if (q !== quality) { quality = stats.quality = q; S.resize(q); slow = 0; }
   }
+  if (dateMove) { const d = dateMove; d.t = Math.min(d.t + dt / d.secs, 1); rig.mjd = mix(d.from, d.to, smooth(0, 1, d.t)); if (d.t >= 1) dateMove = null; }
   if (act === "field" && swarm) { grow = Math.min(grow + dt / 3.4, 1); swarm.uniforms.grow.value = grow; const f = swarm.uniforms.focusMix; f.value = mix(f.value, smooth(0.7, 1, grow) * (looking ? 0.97 : 0.62), 1 - Math.exp(-dt * 4)); }
   stepFlight(dt); S.frame(dt); T.frame(dt, land.getBoundingClientRect(), innerHeight); if (act === "field") placeAxes(); drawPins(dt); drawTags(); drawMeet(); drawShip();
 }

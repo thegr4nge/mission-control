@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { conicAt, conicParam, decodeMission, encodeMission, explain, latLonToVec, orbitTilt, outcome, siderealAngle, spinSpeed, swing, trackAt, vecToLatLon } from "../explore/lib.js";
 
@@ -47,4 +48,12 @@ test("every kind of route gets an explanation", () => {
   const b = { ratio: 2, angleDeg: 120, tof: 300, bestTof: 300, planet: "Mars" };
   const said = new Set([{ ...b, ratio: 1 }, { ...b, ratio: 1.2 }, { ...b, angleDeg: 178 }, { ...b, tof: 100 }, { ...b, tof: 470 }, { ...b, ratio: 4 }, { ...b, ratio: 9, closest: 0.1 }, b].map(explain));
   assert.equal(said.size, 8);
+});
+
+test("every Explorer script parses as a module", () => {
+  const dir = new URL("../explore/", import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".js"))) {
+    const r = spawnSync(process.execPath, ["--input-type=module", "--check", "-"], { input: readFileSync(new URL(f, dir)) });
+    assert.equal(r.status, 0, `${f}: ${r.stderr}`);
+  }
 });

@@ -72,6 +72,13 @@ void main(){
 
 export function createEarth(loader, quality = { steps: 12, lightSteps: 3 }) {
   const group = new THREE.Group();
+  let land = null;
+  /** Whether a place is open water, from the surface map; null until the map has loaded. */
+  const isSea = (lat, lon) => {
+    const img = surface.material.uniforms.packMap.value.image; if (!img?.width) return null;
+    if (!land) { const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; land = c.getContext("2d", { willReadFrequently: true }); land.drawImage(img, 0, 0, 2048, 1024); }
+    return land.getImageData(Math.floor((lon + 180) / 360 * 2048) % 2048, Math.min(Math.floor((90 - lat) / 180 * 1024), 1023), 1, 1).data[1] < 90;
+  };
   const tex = (f, srgb) => { const t = loader.load(TEX + f); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; };
   const sun = new THREE.Vector3(1, 0, 0);
   const reveal = { value: 1 }, liveMix = { value: 0 }, centre = { value: new THREE.Vector3() };
@@ -113,7 +120,7 @@ export function createEarth(loader, quality = { steps: 12, lightSteps: 3 }) {
     }
     return null;
   }
-  return { group, spin, tilt, surface, air, sun, reveal, liveMix, centre, loadLive };
+  return { group, spin, tilt, surface, air, sun, reveal, liveMix, centre, loadLive, isSea };
 }
 
 function mostlyFull(img) {

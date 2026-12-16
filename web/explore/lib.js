@@ -7,8 +7,8 @@ export const mjdDate = (m) => new Date(J2000_MS + m * 864e5);
 export const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 export const mix = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-/** The one easing used by every move: slow to leave, long to settle. */
-export const glide = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 8 * t ** 4 : 1 - ((-2 * t + 2) ** 4) / 2; };
+/** The one easing used by every move: starts and stops without a jolt, and spreads the travel across the whole move. */
+export const glide = (t) => { t = clamp(t, 0, 1); return t * t * t * (10 - 15 * t + 6 * t * t); };
 
 /** Position (AU, ecliptic) at curve parameter s. conic: {C, A, B, s0, s1, hyperbolic}. */
 export function conicAt(k, s) {

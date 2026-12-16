@@ -11,8 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from physics.bodies import PERIOD_DAYS, PLANETS, physical, to_mjd2000
-from physics.routefield import write
+from physics.bodies import AU_M, MU_SUN, PERIOD_DAYS, PLANETS, physical, planet, to_mjd2000
+from physics.routefield import conic, write
 from physics.visual import planet_position_au
 
 OUT = Path(__file__).resolve().parents[1] / "web" / "explore" / "data"
@@ -31,6 +31,16 @@ FIELDS = {
 CAPTURE = {p: (4200.0, 8.0e6) for p in ("jupiter", "saturn", "uranus", "neptune")}
 TRACK_START, TRACK_END = "2026-06-01", "2049-12-20"
 SAMPLES_PER_ORBIT = 120
+ORBIT_EPOCH = "2028-09-01"  # for drawing the orbits too long for the track
+
+
+def ellipse(name: str) -> dict:
+    """The planet's orbit at ORBIT_EPOCH as centre and axes (AU): position = C + A cos E + B sin E."""
+    t = to_mjd2000(ORBIT_EPOCH)
+    r, v = (np.asarray(x, dtype=float) for x in planet(name).eph(t))
+    c, a, b, e0, _, _ = conic(r, v, r)
+    period = 2 * np.pi * np.sqrt(np.linalg.norm(a) ** 3 / MU_SUN) / 86400.0
+    return {"C": list(c / AU_M), "A": list(a / AU_M), "B": list(b / AU_M), "E0": e0, "epoch_mjd2000": t, "period_days": period}
 
 
 def tracks() -> dict:
@@ -43,6 +53,8 @@ def tracks() -> dict:
         xyz = np.array([planet_position_au(name, t0 + k * step) for k in range(n)], dtype="<f4")
         bodies[name] = {"start_mjd2000": t0, "step_days": step, "count": n, "offset": offset,
                         "radius_km": physical(name)[1] / 1e3, "period_days": PERIOD_DAYS[name]}
+        if PERIOD_DAYS[name] > t1 - t0:
+            bodies[name]["ellipse"] = ellipse(name)
         blocks.append(xyz.ravel())
         offset += xyz.size
     np.concatenate(blocks).tofile(OUT / "system.bin")

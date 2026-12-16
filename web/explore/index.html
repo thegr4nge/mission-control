@@ -26,44 +26,47 @@
 
 <main>
   <section class="act" id="act-earth" aria-labelledby="h-earth">
-    <h1 id="h-earth">Where do you<br>leave Earth?</h1>
+    <h1 id="h-earth" tabindex="-1">Where do you<br>leave Earth?</h1>
     <p>Turn the planet and choose a launch site, or click anywhere to build your own.</p>
     <ol id="sites" aria-label="Launch sites"></ol>
+    <button type="button" class="quiet" id="more" aria-expanded="false" aria-controls="sites"></button>
     <p class="note" id="earth-note">Placing the Sun and the clouds.</p>
   </section>
 
   <section class="act" id="act-site" aria-labelledby="site-name">
     <p class="kicker" id="site-where"></p>
-    <h1 id="site-name"></h1>
+    <h1 id="site-name" tabindex="-1"></h1>
     <dl id="site-facts"></dl>
     <p id="site-why"></p>
     <div class="row"><button type="button" class="go" id="site-go">Launch from here</button><button type="button" class="quiet" data-back="earth">Choose another</button></div>
   </section>
 
   <section class="act" id="act-system" aria-labelledby="h-system">
-    <h1 id="h-system">Pick a world.</h1>
+    <h1 id="h-system" tabindex="-1">Pick a world.</h1>
     <p id="system-line">Every planet is where it really is today.</p>
     <ol id="worlds" aria-label="Destinations"></ol>
   </section>
 
   <section class="act" id="act-field" aria-labelledby="field-title">
     <div id="read">
-      <h2 id="field-title"></h2>
+      <p class="kicker" id="state" aria-live="polite"></p>
+      <h2 id="field-title" tabindex="-1"></h2>
       <p id="why" aria-live="polite"></p>
       <dl id="facts"></dl>
-      <div class="push"><label for="push">Push your ship carries</label><output id="push-out" for="push"></output><input type="range" id="push" min="3" max="30" step="0.1"><p id="fate" aria-live="polite"></p></div>
+      <div class="push"><label for="push">Push your ship carries<small>counted from low Earth orbit</small></label><output id="push-out" for="push"></output><input type="range" id="push" min="3" max="30" step="0.1"><p id="fate" aria-live="polite"></p></div>
       <div class="row"><button type="button" class="go" id="fly">Fly this route</button><button type="button" class="quiet" id="cheapest">Show me the cheapest</button></div>
     </div>
-    <div id="land" tabindex="0" role="application" aria-label="Map of every route. Arrow keys move between routes."><span class="axis" id="ax-dep"></span><span class="axis" id="ax-tof"></span><span class="axis end" id="ax-dep2"></span><span class="axis" id="ax-tof2"></span></div>
+    <div id="land" tabindex="0" role="application" aria-label="Map of every route. Arrow keys move between routes."><span class="axis" id="ax-dep"></span><span class="axis" id="ax-tof"></span><span class="axis end" id="ax-dep2"></span><span class="axis" id="ax-tof2"></span><span class="axis" id="ax-push">Push needed ↑</span></div>
+    <p id="legend"><span><i class="low"></i>Low ground is cheap</span><span><i class="lit"></i>Bright ground is within your push</span><span><i class="pin"></i>Your route</span></p>
   </section>
 
-  <section class="act" id="act-flight" aria-labelledby="day">
-    <p id="count" aria-live="assertive"></p>
+  <section class="act" id="act-flight" aria-label="The flight" tabindex="-1">
+    <p id="count" aria-live="assertive"></p><p id="hush">Click to skip the countdown</p>
     <div id="hud"><p id="phase"></p><p id="day"></p><input type="range" id="time" min="0" max="1000" value="0" aria-label="Flight progress"><div class="row"><button type="button" class="quiet" id="pause">Pause</button><button type="button" class="quiet" id="skip">Skip to the end</button></div></div>
   </section>
 
   <section class="act" id="act-end" aria-labelledby="end-title">
-    <h1 id="end-title"></h1><p id="end-line"></p><dl id="end-facts"></dl>
+    <h1 id="end-title" tabindex="-1"></h1><p id="end-line"></p><dl id="end-facts"></dl>
     <div class="row"><button type="button" class="go" id="again">Change the route</button><button type="button" class="quiet" data-back="system">Pick another world</button><button type="button" class="quiet" data-back="earth">Start again</button></div>
   </section>
 </main>

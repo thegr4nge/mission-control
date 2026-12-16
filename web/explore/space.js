@@ -61,7 +61,11 @@ export async function createSpace(canvas, system, positions) {
   const orbits = {};
   for (const [name, b] of Object.entries(bodies)) {
     const n = 360, pos = new Float32Array(n * 3), ph = new Float32Array(n);
-    for (let i = 0; i < n; i++) { new THREE.Vector3(...at(name, b.start_mjd2000 + Math.min(b.period_days, b.step_days * (b.count - 1)) * i / (n - 1))).toArray(pos, 3 * i); ph[i] = i / (n - 1); }
+    const k = b.ellipse, ecc = k && Math.hypot(...k.C) / Math.hypot(...k.A), M = (E) => E - ecc * Math.sin(E);
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1), E = k && k.E0 + f * 2 * Math.PI;      // a year longer than the track is drawn from its ellipse
+      new THREE.Vector3(...(k ? draw(conicAt(k, E)) : at(name, b.start_mjd2000 + b.period_days * f))).toArray(pos, 3 * i); ph[i] = k ? (M(E) - M(k.E0)) / (2 * Math.PI) : f;
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("ph", new THREE.BufferAttribute(ph, 1));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       uniforms: { now: { value: 0 }, gain: { value: 0 }, col: { value: new THREE.Color(LOOK[name][0]) } },
@@ -181,7 +185,7 @@ export async function createSpace(canvas, system, positions) {
       rig.move?.done(false);
       const a = { focus: rig.focus, az: rig.az, el: rig.el, ld: rig.ld, ox: rig.ox, oy: rig.oy };
       const b = { focus: to.focus || rig.focus, az: to.az == null ? rig.az : near2pi(rig.az, to.az) === to.az ? to.az : to.az + Math.round((rig.az - to.az) / (2 * Math.PI)) * 2 * Math.PI, el: to.el ?? rig.el, ld: to.dist ? Math.log10(to.dist) : rig.ld, ox: to.ox ?? rig.ox, oy: to.oy ?? rig.oy };
-      rig.vaz = rig.vel = 0; rig.move = { a, b, t: 0, secs: still ? Math.min(secs, 0.35) : secs, done };
+      rig.vaz = rig.vel = 0; rig.wantLd = null; rig.move = { a, b, t: 0, secs: still ? Math.min(secs, 0.35) : secs, done };
     });
   }
   const dirOf = (az, el) => [Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)];
@@ -201,6 +205,10 @@ export async function createSpace(canvas, system, positions) {
       focus = rig.focus();
     }
     const dist = 10 ** rig.ld; rig.dist = dist; rig.cam = add(focus, dirOf(rig.az, rig.el), dist); rig.focusNow = focus;
+    if (m && m.a.ld > -6 && m.b.ld > -6) {                        // a move between two views of Earth goes round it, never through
+      const e = at("earth", rig.mjd), o = add(rig.cam, e, -1), r = Math.hypot(...o) * AU_ER, near = 1.34, floor = 1.04;
+      if (r < near && r > 0) rig.cam = add(e, o, (floor + (near - floor) * (r / near) ** (near / (near - floor))) / r);
+    }
     for (const c of [farCam, nearCam]) { c.position.set(0, 0, 0); c.up.set(0, 1, 0); c.lookAt(...dirOf(rig.az, rig.el).map((x) => -x)); c.aspect = size.w / size.h; c.setViewOffset(size.w, size.h, -rig.ox * size.w, rig.oy * size.h, size.w, size.h); }
     farCam.near = clamp(dist * 0.05, 1e-10, 1e-3); nearCam.near = Math.max(dist * AU_ER * 0.12, 4e-7); nearCam.far = Math.max(nearCam.near * 1e7, 60); nearCam.updateProjectionMatrix(); farCam.updateProjectionMatrix();
   }
@@ -211,6 +219,7 @@ export async function createSpace(canvas, system, positions) {
   /** Direction from the camera through a screen point. */
   function aim(x, y) { ray.setFromCamera(new THREE.Vector2(x / size.w * 2 - 1, 1 - y / size.h * 2), farCam); return ray.ray.direction.toArray(); }
 
+  const yearPart = (b, mjd) => { const k = b.ellipse, t = k ? (mjd - k.epoch_mjd2000) / k.period_days : (mjd - b.start_mjd2000) / b.period_days; return t - Math.floor(t); };
   let clock = 0; const onFrame = [], dist = () => rig.dist;
   function frame(dt) {
     clock += dt; for (const f of onFrame) f(dt);
@@ -221,7 +230,7 @@ export async function createSpace(canvas, system, positions) {
       const p = at(n, mjd), rel = add(p, cam, -1), d = Math.hypot(...rel), g = globes[n], px = g.radius / (d * AU_ER) / Math.tan(19 * RAD) * size.h; apparent[n] = px;
       bPos.set(p, 3 * i); bSize[i] = 30 * (1 - smooth(3, 9, px)) * (orbits[n].gain > 0.02 || n === "earth" ? 1 : 0);
       g.group.visible = px > 1.5; if (g.group.visible) { g.group.position.set(...rel.map((x) => x * AU_ER)); const s = p.map((x) => -x / Math.hypot(...p)); if (n === "earth") earth.sun.set(...s); else g.u.sun.value.set(...s); }
-      const o = orbits[n]; o.gain = mix(o.gain, o.want, 1 - Math.exp(-dt * 2.6)); o.line.material.uniforms.gain.value = o.gain * smooth(2e-3, 3e-2, rig.dist); o.line.visible = o.gain > 0.004; o.line.material.uniforms.now.value = ((mjd - bodies[n].start_mjd2000) / bodies[n].period_days) % 1;
+      const o = orbits[n]; o.gain = mix(o.gain, o.want, 1 - Math.exp(-dt * 2.6)); o.line.material.uniforms.gain.value = o.gain * smooth(2e-3, 3e-2, rig.dist); o.line.visible = o.gain > 0.004; o.line.material.uniforms.now.value = yearPart(bodies[n], mjd);
     });
     for (const k of ["position", "size"]) bg.attributes[k].needsUpdate = true;
     earth.centre.value.copy(earth.group.position); earth.spin.rotation.y = siderealAngle(mjd);
